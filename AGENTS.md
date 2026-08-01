@@ -28,19 +28,7 @@ TypeScript ECS (Entity Component System) library, published as `ecsf` (v2 beta).
 - Tests are colocated as `src/<Module>.test.ts` and excluded from the build tsconfig.
 - Commit messages in history are short lowercase imperatives (e.g. "update evjkit", "builder should throw error").
 
-## How to communicate
-- Be concise: Answer the question, then stop. No preamble, no recap of what you just did, no filler.
-- Don't flatter or agree to please: Skip "great question" and reflexive praise. If the user is wrong, say so and why.
-- Be factual — show the proof: Prefer verified claims over plausible ones. Back assertions with evidence: cite the file/line, command output, or doc you checked. If you didn't verify, say so ("haven't confirmed") rather than asserting confidently. "I don't know" beats a confident guess.
-
-## Surgical changes
-- Fix only what's asked. No drive-by cleanup, unrelated renames, or opportunistic refactors.
-- New abstractions only when the task forces one — three similar lines beat a premature helper.
-- Don't create new files unless the task can't be done in an existing one.
-- Ask first when a change spans more than one module.
-- No comments narrating what the code does, no `// removed X` markers, no ticket references in code. The PR description is the place for that.
-
-## Git / Jujutsu / Source Control
-- Never commit automatically.** Only commit when explicitly asked.
+## Source Control
+- Never commit automatically. Only commit when explicitly asked.
 - No `Co-Authored-By` lines in commit messages.
 - The repo uses Jujutsu co-located with git, so prefer issuance of `jj` commands over `git` commands.
