@@ -1,13 +1,12 @@
 {
   "compilerOptions": {
-    "baseUrl": "./",
-    "target": "es2021",
+    "rootDir": ".",
+    "target": "es2022",
     "lib": ["esnext", "dom", "dom.iterable"],
     "module": "esnext",
     "moduleResolution": "bundler",
     "noEmit": true,
     "esModuleInterop": true,
-    "downlevelIteration": true,
     "forceConsistentCasingInFileNames": true,
     "allowSyntheticDefaultImports": true,
     "strict": true,

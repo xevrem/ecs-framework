@@ -5,21 +5,24 @@
   "type": "module",
   "exports": {
     ".": {
-      "import": "./dist/src/index.js",
+      "import": "./dist/index.js",
       "types": "./dist/src/index.d.ts"
     }
   },
-  "main": "dist/src/index.js",
-  "types": "dist/src/index.d.ts",
+  "module": "./dist/index.js",
+  "main": "./dist/index.js",
+  "types": "./dist/src/index.d.ts",
   "scripts": {
     "build:clean": "rm -rf dist;mkdir dist",
-    "build:source": "tsc --build ./tsconfig.build.json",
+    "build:source": "rslib --tsconfig ./tsconfig.build.json --dts --minify --bundle",
     "build:post": "cp -r ./src/types dist/.",
     "build": "npm run build:clean;npm run check:build;npm run build:source;npm run build:post",
-    "check": "tsc --watch --noEmit --pretty -p tsconfig.dev.json",
-    "check:all": "tsc --watch --noEmit --pretty -p tsconfig.json",
-    "check:build": "tsc --noEmit --pretty -p tsconfig.build.json",
-    "test": "jest --watch --workerThreads --maxWorkers=40%"
+    "lint": "biome check ./src",
+    "lint:fix": "biome check ./src --write",
+    "typecheck": "tsc --watch --noEmit --pretty -p tsconfig.dev.json",
+    "typecheck:all": "tsc --watch --noEmit --pretty -p tsconfig.json",
+    "typecheck:build": "tsc --noEmit --pretty -p tsconfig.build.json",
+    "test": "rstest"
   },
   "repository": {
     "type": "git",
@@ -46,6 +49,8 @@
     "onsreo": "2.0.2-beta"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.6",
+    "@rslib/core": "^1.0.0",
     "@rstest/core": "^0.11.12",
     "globals": "^17.8.0",
     "typescript": "6.0.3"

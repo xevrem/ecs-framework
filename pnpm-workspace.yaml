@@ -1,3 +1,6 @@
 minimumReleaseAgeExclude:
   - evjkit@0.1.0-beta
   - onsreo@2.0.2-beta
+overrides:
+  evjkit: link:../evjkit
+  onsreo: link:../onsreo
