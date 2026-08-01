@@ -1,5 +1,15 @@
+import { describe, expect, it } from '@rstest/core';
+import { isNone, isSome } from 'onsreo';
 import ecsRig from './EcsRig';
 import { GroupManager } from './GroupManager';
+
+const groupCount = (groupManager: GroupManager, name: string): number => {
+  const group = groupManager.getGroup(name);
+  if (!isSome(group)) {
+    throw new Error(`expected group '${name}' to exist`);
+  }
+  return group.value.count;
+};
 
 describe('GroupManager', () => {
   it('should instantiate without crashing', () => {
@@ -10,10 +20,11 @@ describe('GroupManager', () => {
     ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
       const entity2 = rig.ecs.createEntity();
-      expect(rig.ecs.groupManager.getGroup('foo')).toBeUndefined();
+      expect(isNone(rig.ecs.groupManager.getGroup('foo'))).toBe(true);
       rig.ecs.groupManager.addEntityToGroup('foo', entity);
       rig.ecs.groupManager.addEntityToGroup('foo', entity2);
-      expect(rig.ecs.groupManager.getGroup('foo')?.count).toEqual(2);
+      expect(isSome(rig.ecs.groupManager.getGroup('foo'))).toBe(true);
+      expect(groupCount(rig.ecs.groupManager, 'foo')).toEqual(2);
     });
   });
 
@@ -23,9 +34,9 @@ describe('GroupManager', () => {
       const entity2 = rig.ecs.createEntity();
       rig.ecs.groupManager.addEntityToGroup('foo', entity);
       rig.ecs.groupManager.addEntityToGroup('foo', entity2);
-      expect(rig.ecs.groupManager.getGroup('foo')?.count).toEqual(2);
+      expect(groupCount(rig.ecs.groupManager, 'foo')).toEqual(2);
       rig.ecs.groupManager.deleteEntity(entity);
-      expect(rig.ecs.groupManager.getGroup('foo')?.count).toEqual(1);
+      expect(groupCount(rig.ecs.groupManager, 'foo')).toEqual(1);
     });
   });
 
@@ -35,9 +46,9 @@ describe('GroupManager', () => {
       const entity2 = rig.ecs.createEntity();
       rig.ecs.groupManager.addEntityToGroup('foo', entity);
       rig.ecs.groupManager.addEntityToGroup('foo', entity2);
-      expect(rig.ecs.groupManager.getGroup('foo')?.count).toEqual(2);
+      expect(groupCount(rig.ecs.groupManager, 'foo')).toEqual(2);
       rig.ecs.groupManager.removeGroup('foo');
-      expect(rig.ecs.groupManager.getGroup('foo')).toBeUndefined();
+      expect(isNone(rig.ecs.groupManager.getGroup('foo'))).toBe(true);
     });
   });
 
@@ -47,11 +58,11 @@ describe('GroupManager', () => {
       const entity2 = rig.ecs.createEntity();
       rig.ecs.groupManager.addEntityToGroup('foo', entity);
       rig.ecs.groupManager.addEntityToGroup('bar', entity2);
-      expect(rig.ecs.groupManager.getGroup('foo')?.count).toEqual(1);
-      expect(rig.ecs.groupManager.getGroup('bar')?.count).toEqual(1);
+      expect(groupCount(rig.ecs.groupManager, 'foo')).toEqual(1);
+      expect(groupCount(rig.ecs.groupManager, 'bar')).toEqual(1);
       rig.ecs.groupManager.cleanUp();
-      expect(rig.ecs.groupManager.getGroup('foo')).toBeUndefined();
-      expect(rig.ecs.groupManager.getGroup('bar')).toBeUndefined();
+      expect(isNone(rig.ecs.groupManager.getGroup('foo'))).toBe(true);
+      expect(isNone(rig.ecs.groupManager.getGroup('bar'))).toBe(true);
     });
   });
 });

@@ -1,18 +1,19 @@
 /*eslint no-empty-function: off*/
-import { Bag } from './Bag';
+import { beforeEach, describe, expect, it, rs } from '@rstest/core';
+import type { Bag } from './Bag';
 import { Component } from './Component';
 import ecsRig from './EcsRig';
-import { Entity } from './Entity';
+import type { Entity } from './Entity';
 import { EntitySystem, type EntitySystemArgs } from './EntitySystem';
-import { Query } from './Query';
+import type { Query } from './Query';
 
 describe('EntitySystem', () => {
   class TestComp extends Component {
     foo!: number;
   }
 
-  class TestSystem extends EntitySystem<any, [typeof TestComp]> {
-    constructor(props: EntitySystemArgs<any, [typeof TestComp]>) {
+  class TestSystem<T extends object = object> extends EntitySystem<T> {
+    constructor(props: EntitySystemArgs<T>) {
       super({
         ...props,
         needed: [TestComp],
@@ -46,24 +47,22 @@ describe('EntitySystem', () => {
   });
 
   it('should instantiate without crashing', () => {
-    ecsRig(rig => {
-      expect(() =>
-        rig.ecs.systemManager.registerSystem(TestSystem, {}),
-      ).not.toThrow();
+    ecsRig((rig) => {
+      expect(() => rig.ecs.registerSystem(TestSystem, {})).not.toThrow();
     });
   });
 
   it('should handle initializing', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'initialize');
+      const spy = rs.spyOn(system, 'initialize');
       rig.ecs.systemManager.initializeSystems();
       expect(spy).toHaveBeenCalled();
     });
   });
 
   it('should handle id assignment and recall', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       expect(TestSystem.id).toEqual(-1);
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
       expect(TestSystem.id).not.toEqual(-1);
@@ -73,18 +72,18 @@ describe('EntitySystem', () => {
   });
 
   it('should handle loading', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'load');
+      const spy = rs.spyOn(system, 'load');
       rig.ecs.systemManager.loadSystems();
       expect(spy).toHaveBeenCalled();
     });
   });
 
   it('should handle adding entities', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'created');
+      const spy = rs.spyOn(system, 'created');
       const entity = rig.ecs.createEntity();
       const comp = new TestComp();
       rig.ecs.addComponent(entity, comp);
@@ -94,9 +93,9 @@ describe('EntitySystem', () => {
   });
 
   it('should handle deleting entities', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'deleted');
+      const spy = rs.spyOn(system, 'deleted');
       const entity = rig.ecs.createEntity();
       const comp = new TestComp();
       rig.ecs.addComponent(entity, comp);
@@ -111,9 +110,9 @@ describe('EntitySystem', () => {
   });
 
   it('should handle adding entities', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'added');
+      const spy = rs.spyOn(system, 'added');
       const entity = rig.ecs.createEntity();
       rig.ecs.resolveEntities();
       expect(system.entities.count).toEqual(0);
@@ -126,9 +125,9 @@ describe('EntitySystem', () => {
   });
 
   it('should handle removing entities', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'removed');
+      const spy = rs.spyOn(system, 'removed');
       const entity = rig.ecs.createEntity();
       const comp = new TestComp();
       rig.ecs.addComponent(entity, comp);
@@ -140,9 +139,9 @@ describe('EntitySystem', () => {
   });
 
   it('should handle cleaning up', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'cleanUp');
+      const spy = rs.spyOn(system, 'cleanUp');
       const entity = rig.ecs.createEntity();
       const comp = new TestComp();
       rig.ecs.addComponent(entity, comp);
@@ -155,9 +154,9 @@ describe('EntitySystem', () => {
   });
 
   it('should handle reset', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
-      const spy = jest.spyOn(system, 'reset');
+      const spy = rs.spyOn(system, 'reset');
       const entity = rig.ecs.createEntity();
       const comp = new TestComp();
       rig.ecs.addComponent(entity, comp);
@@ -170,13 +169,13 @@ describe('EntitySystem', () => {
   });
 
   it('should be able to process', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
       const entity = rig.ecs.createEntity();
       const comp = new TestComp();
       rig.ecs.addComponent(entity, comp);
       rig.ecs.resolveEntities();
-      const spy = jest.spyOn(system, 'process');
+      const spy = rs.spyOn(system, 'process');
       rig.ecs.scheduleSystems();
       rig.ecs.runSystems();
       expect(spy).toHaveBeenCalled();
@@ -184,14 +183,14 @@ describe('EntitySystem', () => {
   });
 
   it('should call begin and end during processing', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
       const entity = rig.ecs.createEntity();
       const comp = new TestComp();
       rig.ecs.addComponent(entity, comp);
       rig.ecs.resolveEntities();
-      const spy = jest.spyOn(system, 'begin');
-      const spy2 = jest.spyOn(system, 'end');
+      const spy = rs.spyOn(system, 'begin');
+      const spy2 = rs.spyOn(system, 'end');
       rig.ecs.scheduleSystems();
       rig.ecs.runSystems();
       expect(spy).toHaveBeenCalled();

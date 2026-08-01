@@ -1,8 +1,9 @@
-import { EcsInstance } from './EcsInstance';
-import { SystemManager } from './SystemManager';
-import ecsRig from './EcsRig';
+import { describe, expect, it, rs } from '@rstest/core';
 import { Bag } from './Bag';
-import { SmartResolve } from './types';
+import { EcsInstance } from './EcsInstance';
+import ecsRig from './EcsRig';
+import { SystemManager } from './SystemManager';
+import type { SmartResolve } from './types';
 
 describe('SystemManager', () => {
   it('should instantiate without crashing', () => {
@@ -11,12 +12,12 @@ describe('SystemManager', () => {
   });
 
   it('should be able to register systems', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(
         rig.makeSystemType({
           needed: [],
         }),
-        {}
+        {},
       );
       expect(system).toEqual(system);
       expect(rig.ecs.systemManager.systems.includes(system)).toBeTruthy();
@@ -24,35 +25,35 @@ describe('SystemManager', () => {
   });
 
   it('should initializeSystems', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(
         rig.makeSystemType({ needed: [] }),
-        {}
+        {},
       );
-      const spy = jest.spyOn(system, 'initialize');
+      const spy = rs.spyOn(system, 'initialize');
       rig.ecs.systemManager.initializeSystems();
       expect(spy).toHaveBeenCalled();
     });
   });
 
   it('should systemsLoadContent', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(
         rig.makeSystemType({ needed: [] }),
-        {}
+        {},
       );
-      const spy = jest.spyOn(system, 'load');
+      const spy = rs.spyOn(system, 'load');
       rig.ecs.systemManager.loadSystems();
       expect(spy).toHaveBeenCalled();
     });
   });
 
   it('should resolve entities for static systems', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       const system = rig.ecs.systemManager.registerSystem(
         rig.makeSystemType({ needed: [Foo] }),
-        {}
+        {},
       );
       const entity = rig.ecs.createEntity();
       const comp = new Foo();
@@ -69,7 +70,7 @@ describe('SystemManager', () => {
   });
 
   it("should not resolve entities for components it doesn't want", () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       const OtherComp = rig.makeComponentType();
       const system = rig.ecs.systemManager.registerSystem(
@@ -77,7 +78,7 @@ describe('SystemManager', () => {
           needed: [Foo],
           unwanted: [OtherComp],
         }),
-        {}
+        {},
       );
       const entity = rig.ecs.createEntity();
       const comp = new Foo();
@@ -95,14 +96,14 @@ describe('SystemManager', () => {
   });
 
   it('should resolve entities for reactive systems', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       const Sys = rig.makeSystemType({
         needed: [Foo],
       });
       const system = rig.ecs.registerSystem(Sys, {
         reactive: true,
-      } as any);
+      });
       const entity = rig.ecs.createEntity();
       const comp = new Foo();
       rig.ecs.addComponent(entity, comp);
@@ -119,13 +120,13 @@ describe('SystemManager', () => {
   });
 
   it('should delete an entity', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       const system = rig.ecs.systemManager.registerSystem(
         rig.makeSystemType({
           needed: [Foo],
         }),
-        {}
+        {},
       );
       const entity = rig.ecs.createEntity();
       const comp = new Foo();
@@ -141,13 +142,13 @@ describe('SystemManager', () => {
   });
 
   it('should cleanUp', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.systemManager.registerSystem(
         rig.makeSystemType({
           needed: [Foo],
-        }) as any,
-        {}
+        }),
+        {},
       );
       expect(rig.ecs.systemManager.systems.length).toEqual(1);
       rig.ecs.systemManager.cleanUp();

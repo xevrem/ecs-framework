@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from '@rstest/core';
 import { Component } from './Component';
 
 describe('Component', () => {

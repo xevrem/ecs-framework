@@ -1,12 +1,14 @@
-import { Option, Result, is_err, is_none } from 'onsreo';
-import { ComponentOptionTuple, ComponentTuple, ComponentType } from './types';
-import { Bag } from './Bag';
+import { expect } from '@rstest/core';
+import { isErr, isNone, type Optional, type Result } from 'onsreo';
+import type { Bag } from './Bag';
 import { Component } from './Component';
 import { EcsInstance } from './EcsInstance';
-import { Entity } from './Entity';
-import { EntitySystem, type EntitySystemArgs } from './EntitySystem';
-import { Query } from './Query';
+import type { Entity } from './Entity';
 import { EntityBuildError } from './EntityBuilder';
+import { EntitySystem } from './EntitySystem';
+import type { Query } from './Query';
+import type { SystemToRegister } from './SystemManager';
+import type { ComponentOptionTuple, ComponentTuple } from './types';
 
 class Bar<T> extends Component {
   data!: T;
@@ -29,10 +31,10 @@ type SystemQuery<
 };
 
 export class EcsRigError extends Error {
-  constructor(message: string, options?: ErrorOptions & { cause: any }) {
-    if (options?.cause?.cause) {
+  constructor(message: string, options?: ErrorOptions & { cause: unknown }) {
+    if (options?.cause) {
       super(message, {
-        cause: options.cause.cause,
+        cause: options.cause,
       });
     } else {
       super(message, options);
@@ -62,13 +64,13 @@ export class EcsRig {
   }
 
   addComponent<C extends Component>(
-    entity: Option<Entity> | Result<Entity, EntityBuildError>,
+    entity: Optional<Entity> | Result<Entity, EntityBuildError>,
     component: C,
     auto: boolean = false,
   ) {
-    if (is_none(entity)) {
+    if (isNone(entity)) {
       throw new EcsRigError('ENTITY DOES NOT EXIST!');
-    } else if (is_err<any, Error>(entity)) {
+    } else if (isErr<unknown, Error>(entity)) {
       if (entity instanceof EntityBuildError) {
         throw new EcsRigError(`ENTITY HAS BUILD ERROR:\n${entity.message}`, {
           cause: entity.cause,
@@ -81,10 +83,10 @@ export class EcsRig {
     }
   }
 
-  deleteEntity(entity: Option<Entity> | Result<Entity, EntityBuildError>) {
-    if (is_none(entity)) {
+  deleteEntity(entity: Optional<Entity> | Result<Entity, EntityBuildError>) {
+    if (isNone(entity)) {
       throw new EcsRigError('ENTITY DOES NOT EXIST!');
-    } else if (is_err<any, Error>(entity)) {
+    } else if (isErr<unknown, Error>(entity)) {
       if (entity instanceof EntityBuildError) {
         throw new EcsRigError(`ENTITY HAS BUILD ERROR:\n${entity.message}`, {
           cause: entity.cause,
@@ -98,12 +100,12 @@ export class EcsRig {
   }
 
   getComponent<C extends typeof Component>(
-    entity: Option<Entity> | Result<Entity, EntityBuildError>,
+    entity: Optional<Entity> | Result<Entity, EntityBuildError>,
     componentType: C,
   ): InstanceType<C> {
-    if (is_none(entity)) {
+    if (isNone(entity)) {
       throw new EcsRigError('ENTITY DOES NOT EXIST!');
-    } else if (is_err<any, Error>(entity)) {
+    } else if (isErr<unknown, Error>(entity)) {
       if (entity instanceof EntityBuildError) {
         throw new EcsRigError(`ENTITY HAS BUILD ERROR:\n${entity.message}`, {
           cause: entity.cause,
@@ -113,7 +115,7 @@ export class EcsRig {
       }
     } else {
       const comp = this.ecs.getComponent(entity, componentType);
-      if (is_none(comp)) throw new EcsRigError('COMPONENT DOES NOT EXIST!');
+      if (isNone(comp)) throw new EcsRigError('COMPONENT DOES NOT EXIST!');
       return comp;
     }
   }
@@ -130,22 +132,15 @@ export class EcsRig {
   }
 
   makeSystemType<
-    Props,
+    Props extends object,
     Needed extends ComponentTuple,
     Optional extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
-    EsArgs extends EntitySystemArgs<Props, Needed, Optional, Unwanted> = any,
-    Sys extends EntitySystem<Props, Needed, Optional, Unwanted> = any,
-  >(
-    query: SystemQuery<Needed, Optional, Unwanted>,
-  ): new (props: EsArgs) => Sys {
+  >(query: SystemQuery<Needed, Optional, Unwanted>): SystemToRegister<Props> {
     class System extends EntitySystem<Props, Needed, Optional, Unwanted> {
       needed = query.needed;
-      optional = query.optional || ([] as any);
-      unwanted = query.unwanted || ([] as any);
-      constructor(props: EsArgs) {
-        super(props);
-      }
+      optional = query.optional || ([] as unknown as [...Optional]);
+      unwanted = query.unwanted || ([] as unknown as [...Unwanted]);
       initialize(): void {}
       load(_entities: Bag<Entity>): void {}
       created(_entity: Entity): void {}
@@ -166,13 +161,13 @@ export class EcsRig {
         _delta: number,
       ): void {}
     }
-    return System as any;
+    return System as unknown as SystemToRegister<Props>;
   }
 
-  resolve(entity: Option<Entity> | Result<Entity, EntityBuildError>) {
-    if (is_none(entity)) {
+  resolve(entity: Optional<Entity> | Result<Entity, EntityBuildError>) {
+    if (isNone(entity)) {
       throw new EcsRigError('ENTITY DOES NOT EXIST!');
-    } else if (is_err<any, Error>(entity)) {
+    } else if (isErr<unknown, Error>(entity)) {
       if (entity instanceof EntityBuildError) {
         throw new EcsRigError(`ENTITY HAS BUILD ERROR:\n${entity.message}`, {
           cause: entity.cause,
@@ -191,10 +186,10 @@ export class EcsRig {
     this.ecs.runSystems();
   }
 
-  updateByEntity(entity: Option<Entity> | Result<Entity, EntityBuildError>) {
-    if (is_none(entity)) {
+  updateByEntity(entity: Optional<Entity> | Result<Entity, EntityBuildError>) {
+    if (isNone(entity)) {
       throw new EcsRigError('ENTITY DOES NOT EXIST!');
-    } else if (is_err<any, Error>(entity)) {
+    } else if (isErr<unknown, Error>(entity)) {
       if (entity instanceof EntityBuildError) {
         throw new EcsRigError(`ENTITY HAS BUILD ERROR:\n${entity.message}`, {
           cause: entity.cause,

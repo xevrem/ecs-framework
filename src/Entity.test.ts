@@ -1,3 +1,4 @@
+import { describe, expect, it } from '@rstest/core';
 import { Entity } from './Entity';
 
 describe('Entity', () => {

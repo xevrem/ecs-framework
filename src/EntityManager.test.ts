@@ -1,3 +1,4 @@
+import { describe, expect, it } from '@rstest/core';
 import ecsRig from './EcsRig';
 import EntityManager from './EntityManager';
 

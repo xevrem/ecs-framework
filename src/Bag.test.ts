@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@rstest/core';
+import { isSome, some } from 'onsreo';
 import { Bag } from './Bag';
 
 describe('Bag', () => {
@@ -36,10 +38,12 @@ describe('Bag', () => {
     const bag = new Bag<number>();
     Array(20)
       .fill(1)
-      .forEach((i) => bag.add(i));
+      .forEach((i) => {
+        bag.add(i);
+      });
     expect(bag.length).toEqual(20);
     bag.forEach((foo, i) => {
-      i < 20 && expect(typeof foo).toEqual('number');
+      i < 20 && isSome(foo) && expect(typeof foo.value).toEqual('number');
       i >= 20 && expect(typeof foo).toEqual('undefined');
     });
   });
@@ -49,11 +53,13 @@ describe('Bag', () => {
     const bag = new Bag<number>();
     Array(20)
       .fill(1)
-      .forEach((i) => bag.add(i));
+      .forEach((i) => {
+        bag.add(i);
+      });
     expect(bag.length).toEqual(20);
     expect(bag.capacity).toEqual(33);
     const bar = bag.map((foo, i) => {
-      i < 20 && expect(typeof foo).toEqual('number');
+      i < 20 && isSome(foo) && expect(typeof foo.value).toEqual('number');
       i >= 20 && expect(typeof foo).toEqual('undefined');
       return foo;
     });
@@ -66,7 +72,9 @@ describe('Bag', () => {
     const bag = new Bag<number>();
     Array(20)
       .fill(1)
-      .forEach((i) => bag.add(i));
+      .forEach((i) => {
+        bag.add(i);
+      });
     expect(bag.length).toEqual(20);
     const bar = bag.filter((_, i) => i < 20);
     expect(bar).toBeDefined();
@@ -78,29 +86,34 @@ describe('Bag', () => {
     const bag = new Bag<number>();
     Array(20)
       .fill(1)
-      .forEach((i) => bag.add(i));
+      .forEach((i) => {
+        bag.add(i);
+      });
     expect(bag.length).toEqual(20);
-    const bar = bag.reduce((acc, item, i) => (item ? acc + i + item : acc), 0);
+    const bar = bag.reduce(
+      (acc, item, i) => (item._some ? acc + i + item.value : acc),
+      0,
+    );
     expect(bar).toEqual(210);
   });
 
   it('should set values', () => {
     const bag = new Bag<number>();
-    bag.set(2, 42);
-    expect(bag.get(2)).toEqual(42);
+    bag.set(2, some(42));
+    expect(bag.get(2)).toEqual(some(42));
   });
 
   it('should increase length when setting a value', () => {
     const bag = new Bag<number>();
     expect(bag.length).toEqual(0);
-    bag.set(2, 42);
+    bag.set(2, some(42));
     expect(bag.length).toEqual(3);
   });
 
   it('should decrease length when removing a value', () => {
     const bag = new Bag<number>();
     expect(bag.length).toEqual(0);
-    bag.set(2, 42);
+    bag.set(2, some(42));
     expect(bag.length).toEqual(3);
   });
 
@@ -108,8 +121,8 @@ describe('Bag', () => {
     const bag = new Bag<number>();
     expect(bag.length).toEqual(0);
     expect(bag.get(0)).toBeUndefined();
-    bag.add(42);
-    expect(bag.get(0)).toEqual(42);
+    bag.add(some(42));
+    expect(bag.get(0)).toEqual(some(42));
   });
 
   it('should be able to add bags to bags', () => {
@@ -139,7 +152,7 @@ describe('Bag', () => {
     const bag = new Bag<number>();
     Array(20)
       .fill(1)
-      .map((_, i) => bag.add(i));
+      .map((_, i) => bag.add(some(i)));
     expect(bag.length).toEqual(20);
     expect(bag.contains(10)).toBeTruthy();
   });
@@ -148,10 +161,12 @@ describe('Bag', () => {
     const bag = new Bag<{ [id: string]: number }>();
     Array(20)
       .fill(1)
-      .map((_, i) => bag.add({ id: i }));
+      .map((_, i) => bag.add(some({ id: i })));
     expect(bag.length).toEqual(20);
     expect(
-      bag.contains({ id: 10 }, (a, b) => (a && b ? a.id === b.id : false))
+      bag.contains({ id: 10 }, (a, b) =>
+        a && b._some ? a.id === b.value.id : false,
+      ),
     ).toBeTruthy();
   });
 
@@ -164,10 +179,10 @@ describe('Bag', () => {
         bag.add(elem);
         return elem;
       });
-    expect(bag.get(5)).toEqual(elems[5]);
+    expect(bag.get(5)).toEqual(some(elems[5]));
     expect(bag.count).toEqual(20);
     const removed = bag.remove(elems[5]);
-    expect(removed).toEqual(elems[5]);
+    expect(removed).toEqual(some(elems[5]));
     expect(bag.get(5)).not.toEqual(elems[5]);
     expect(bag.count).toEqual(19);
     expect(bag.contains(elems[5])).toBeFalsy();
@@ -179,16 +194,16 @@ describe('Bag', () => {
       .fill(1)
       .map((_, i) => {
         const elem = { id: i };
-        bag.add(elem);
+        bag.add(some(elem));
         return elem;
       });
-    expect(bag.get(5)).toEqual(elems[5]);
+    expect(bag.get(5)).toEqual(some(elems[5]));
     expect(bag.length).toEqual(20);
     expect(bag.count).toEqual(20);
     const removed = bag.removeAt(5);
-    expect(removed).toEqual(elems[5]);
-    expect(bag.get(5)).not.toEqual(elems[5]);
-    expect(bag.length).toEqual(20);
+    expect(removed).toEqual(some(elems[5]));
+    expect(bag.get(5)).not.toEqual(some(elems[5]));
+    expect(bag.length).toEqual(19);
     expect(bag.count).toEqual(19);
     expect(bag.contains(elems[5])).toBeFalsy();
   });
@@ -199,16 +214,16 @@ describe('Bag', () => {
       .fill(1)
       .map((_, i) => {
         const elem = { id: i };
-        bag.add(elem);
+        bag.add(some(elem));
         return elem;
       });
-    expect(bag.get(5)).toEqual(elems[5]);
+    expect(bag.get(5)).toEqual(some(elems[5]));
     expect(bag.length).toEqual(20);
-    expect(bag.get(bag.length - 1)).toEqual(elems[19]);
+    expect(bag.get(bag.length - 1)).toEqual(some(elems[19]));
     const removed = bag.removeLast();
-    expect(removed).toEqual(elems[19]);
-    expect(bag.get(bag.length - 1)).not.toEqual(elems[19]);
-    expect(bag.get(bag.length - 1)).toEqual(elems[18]);
+    expect(removed).toEqual(some(elems[19]));
+    expect(bag.get(bag.length - 1)).not.toEqual(some(elems[19]));
+    expect(bag.get(bag.length - 1)).toEqual(some(elems[18]));
   });
 
   it('should be able to grow the bag', () => {
@@ -222,14 +237,14 @@ describe('Bag', () => {
     const bag = new Bag<object>(1);
     expect(bag.length).toEqual(0);
     expect(bag.capacity).toEqual(1);
-    bag.add({});
+    bag.add(some({}));
     expect(bag.length).toEqual(1);
     expect(bag.capacity).toEqual(1);
-    bag.add({});
+    bag.add(some({}));
     expect(bag.length).toEqual(2);
     expect(bag.capacity).toEqual(3);
-    bag.add({});
-    bag.add({});
+    bag.add(some({}));
+    bag.add(some({}));
     expect(bag.length).toEqual(4);
     expect(bag.capacity).toEqual(7);
   });
@@ -237,8 +252,8 @@ describe('Bag', () => {
   it('should be grow the bag after setting an element beyond capacity', () => {
     const bag = new Bag<number>(16);
     expect(bag.capacity).toEqual(16);
-    bag.set(bag.capacity + 5, 42);
+    bag.set(bag.capacity + 5, some(42));
     expect(bag.capacity).toEqual(2 * (16 + 5));
-    expect(bag.get(21)).toEqual(42);
+    expect(bag.get(21)).toEqual(some(42));
   });
 });

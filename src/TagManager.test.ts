@@ -1,5 +1,7 @@
+import { describe, expect, it } from '@rstest/core';
 import ecsRig from './EcsRig';
 import { TagManager } from './TagManager';
+import { none, some } from 'onsreo';
 
 describe('TagManager', () => {
   it('should instantiate without crashing', () => {
@@ -10,7 +12,7 @@ describe('TagManager', () => {
     ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
       rig.ecs.tagManager.tagEntity('foo', entity);
-      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(entity);
+      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(some(entity));
     });
   });
 
@@ -18,9 +20,9 @@ describe('TagManager', () => {
     ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
       rig.ecs.tagManager.tagEntity('foo', entity);
-      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(entity);
+      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(some(entity));
       rig.ecs.tagManager.deleteEntity(entity);
-      expect(rig.ecs.tagManager.getEntityByTag('foo')).toBeUndefined();
+      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(none());
     });
   });
 
@@ -28,9 +30,9 @@ describe('TagManager', () => {
     ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
       rig.ecs.tagManager.tagEntity('foo', entity);
-      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(entity);
+      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(some(entity));
       rig.ecs.tagManager.removeTag('foo');
-      expect(rig.ecs.tagManager.getEntityByTag('foo')).toBeUndefined();
+      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(none());
     });
   });
 
@@ -38,9 +40,9 @@ describe('TagManager', () => {
     ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
       rig.ecs.tagManager.tagEntity('foo', entity);
-      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(entity);
+      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(some(entity));
       rig.ecs.tagManager.cleanUp();
-      expect(rig.ecs.tagManager.getEntityByTag('foo')).toBeUndefined();
+      expect(rig.ecs.tagManager.getEntityByTag('foo')).toEqual(none());
     });
   });
 });

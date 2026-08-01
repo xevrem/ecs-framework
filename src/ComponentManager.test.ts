@@ -1,7 +1,9 @@
+import { describe, expect, it } from '@rstest/core';
 import { Component } from './Component';
 import { ComponentManager } from './ComponentManager';
 import { EcsInstance } from './EcsInstance';
 import ecsRig from './EcsRig';
+import { none, some } from 'onsreo';
 
 describe('ComponentManager', () => {
   it('should initialize without crashing', () => {
@@ -39,12 +41,12 @@ describe('ComponentManager', () => {
       const foo = new Foo();
       const entity = rig.ecs.createEntity();
       expect(
-        rig.ecs.componentManager.getComponent(entity, Foo)
+        rig.ecs.componentManager.getComponent(entity, Foo),
       ).toBeUndefined();
       rig.ecs.componentManager.addComponent(entity, foo);
       const comp = rig.ecs.componentManager.getComponent(entity, Foo);
       expect(comp).toBeDefined();
-      expect(comp).toEqual(foo);
+      expect(comp).toEqual(some(foo));
     });
   });
 
@@ -58,8 +60,8 @@ describe('ComponentManager', () => {
       expect(rig.ecs.componentManager.getComponent(entity, Foo)).toBeDefined();
       rig.ecs.componentManager.removeComponent(foo);
       expect(
-        rig.ecs.componentManager.getComponent(entity, Foo)
-      ).toBeUndefined();
+        rig.ecs.componentManager.getComponent(entity, Foo),
+      ).toEqual(none());
     });
   });
 
@@ -73,8 +75,8 @@ describe('ComponentManager', () => {
       expect(rig.ecs.componentManager.getComponent(entity, Foo)).toBeDefined();
       rig.ecs.componentManager.deleteEntity(entity);
       expect(
-        rig.ecs.componentManager.getComponent(entity, Foo)
-      ).toBeUndefined();
+        rig.ecs.componentManager.getComponent(entity, Foo),
+      ).toEqual(none());
     });
   });
 
@@ -89,21 +91,21 @@ describe('ComponentManager', () => {
       rig.ecs.componentManager.addComponent(entity, foo);
       rig.ecs.tagManager.tagEntity('tag', entity);
       expect(
-        rig.ecs.componentManager.hasComponentOfTypeId(entity, foo.type)
+        rig.ecs.componentManager.hasComponentOfTypeId(entity, foo.type),
       ).toBeTruthy();
       expect(
-        rig.ecs.componentManager.hasComponentOfTypeId(entity, Bar.type)
+        rig.ecs.componentManager.hasComponentOfTypeId(entity, Bar.type),
       ).toBeFalsy();
       expect(
-        rig.ecs.componentManager.hasComponentByIdOfTypeId(entity.id, foo.type)
+        rig.ecs.componentManager.hasComponentByIdOfTypeId(entity.id, foo.type),
       ).toBeTruthy();
       expect(
-        rig.ecs.componentManager.hasComponentByIdOfTypeId(entity.id, Bar.type)
+        rig.ecs.componentManager.hasComponentByIdOfTypeId(entity.id, Bar.type),
       ).toBeFalsy();
-      expect(rig.ecs.tagManager.getEntityByTag('tag')).toEqual(entity);
+      expect(rig.ecs.tagManager.getEntityByTag('tag')).toEqual(some(entity));
       expect(
-        rig.ecs.componentManager.hasComponentByTagOfTypeId('tag', foo.type)
-      ).toBeTruthy();
+        rig.ecs.componentManager.hasComponentByTagOfTypeId('tag', foo.type),
+      ).toBeTruthy()
     });
   });
 
@@ -117,8 +119,8 @@ describe('ComponentManager', () => {
       expect(rig.ecs.componentManager.getComponent(entity, Foo)).toBeDefined();
       rig.ecs.componentManager.cleanUp();
       expect(
-        rig.ecs.componentManager.getComponent(entity, Foo)
-      ).toBeUndefined();
+        rig.ecs.componentManager.getComponent(entity, Foo),
+      ).toEqual(none());
     });
   });
 });

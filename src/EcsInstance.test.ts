@@ -1,3 +1,4 @@
+import { describe, expect, it } from '@rstest/core';
 import { EcsInstance } from './EcsInstance';
 import ecsRig from './EcsRig';
 
@@ -7,7 +8,7 @@ describe('EcsInstance', () => {
   });
 
   it('should check for components by entity ID', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.componentManager.registerComponent(Foo);
       const foo = new Foo();
@@ -21,7 +22,7 @@ describe('EcsInstance', () => {
   });
 
   it('should check for components by tag', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.componentManager.registerComponent(Foo);
       const foo = new Foo();
@@ -34,7 +35,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to delete an entity', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
       expect(rig.ecs.getEntity(entity.id)).toEqual(entity);
       rig.ecs.deleteEntity(entity);
@@ -44,7 +45,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to resolve all entities', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.componentManager.registerComponent(Foo);
       const foo = new Foo();
@@ -60,7 +61,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to update time', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const time = performance.now();
       rig.ecs.updateTime(time);
       expect(rig.ecs.delta).not.toEqual(0);
@@ -70,7 +71,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to update time by delta', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const time = performance.now();
       rig.ecs.updateByDelta(time);
       expect(rig.ecs.delta).toEqual(time);
@@ -80,7 +81,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to iterate over entity queries with joinAll', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.componentManager.registerComponent(Foo);
       const Bar = rig.makeComponentType();
@@ -109,7 +110,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to iterate over entity queries with join', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.componentManager.registerComponent(Foo);
       const Bar = rig.makeComponentType();
@@ -143,7 +144,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to retrieve components for entities', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.componentManager.registerComponent(Foo);
       const Bar = rig.makeComponentType();
@@ -168,7 +169,7 @@ describe('EcsInstance', () => {
   });
 
   it('should be able to retrieveById components for entities', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       rig.ecs.componentManager.registerComponent(Foo);
       const Bar = rig.makeComponentType();

@@ -1,11 +1,12 @@
-import { is_ok } from 'onsreo';
+import { describe, expect, it } from '@rstest/core';
+import { isOk } from 'onsreo';
+import type { Component } from './Component';
 import ecsRig from './EcsRig';
 import { proxify } from './Proxify';
-import { Component } from './Component';
 
 describe('Proxify', () => {
   it('proxify should cause auto-updates on property set', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       const Bar = rig.makeComponentType<{ a: { b: { c: number } } }>();
       rig.init();
@@ -36,7 +37,7 @@ describe('Proxify', () => {
       // only one entity is updating
       expect(rig.ecs.updating.count).toEqual(1);
       // but two components should be updating
-      if (is_ok(entity)) {
+      if (isOk(entity)) {
         expect(rig.ecs.updating.first?.count).toEqual(2);
         expect(rig.ecs.updating.first?.get(foo.type)).toContainEqual(foo);
         expect(rig.ecs.updating.first?.get(bar.type)).toContainEqual(bar);
@@ -49,7 +50,7 @@ describe('Proxify', () => {
   });
 
   it('proxify should cause auto-updates on property set when entity builder set to autoUpdate', () => {
-    ecsRig(rig => {
+    ecsRig((rig) => {
       const Foo = rig.makeComponentType();
       const Bar = rig.makeComponentType<{ a: { b: { c: number } } }>();
       rig.init();
@@ -58,7 +59,7 @@ describe('Proxify', () => {
       const entity = rig.ecs
         .create()
         .add(new Foo(), true)
-        .addWith(b => {
+        .addWith((_b) => {
           const bar = new Bar();
           bar.data = { a: { b: { c: 0 } } };
           return bar;
@@ -78,7 +79,7 @@ describe('Proxify', () => {
       // only one entity is updating
       expect(rig.ecs.updating.count).toEqual(1);
       // but two components should be updating
-      if (is_ok(entity)) {
+      if (isOk(entity)) {
         expect(rig.ecs.updating.first?.count).toEqual(2);
         expect(rig.ecs.updating.first?.get(foo.type)).toContainEqual(foo);
         expect(rig.ecs.updating.first?.get(bar.type)).toContainEqual(bar);

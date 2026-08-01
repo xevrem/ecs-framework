@@ -1,7 +1,8 @@
-import { Entity } from './Entity';
+import { beforeEach, describe, expect, it } from '@rstest/core';
 import { Component } from './Component';
 import { ComponentMapper } from './ComponentMapper';
 import { EcsInstance } from './EcsInstance';
+import { Entity } from './Entity';
 
 describe('ComponentMapper', () => {
   let ecs: EcsInstance;
