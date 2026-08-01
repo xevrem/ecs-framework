@@ -1,11 +1,15 @@
-import { EcsInstance } from './EcsInstance';
-import { Entity } from './Entity';
-import { ComponentOptionTuple, ComponentTuple, JoinedResult } from './types';
+import type { EcsInstance } from './EcsInstance';
+import type { Entity } from './Entity';
+import type {
+  ComponentOptionTuple,
+  ComponentTuple,
+  JoinedResult,
+} from './types';
 
 export declare interface QueryFuncParams<
-  Needed extends ComponentTuple,
-  Optional extends ComponentOptionTuple = [],
-  Unwanted extends ComponentTuple = [],
+  Needed extends ComponentTuple = ComponentTuple,
+  Optional extends ComponentOptionTuple = ComponentOptionTuple,
+  Unwanted extends ComponentTuple = ComponentTuple,
 > {
   query: FuncQuery<Needed, Optional, Unwanted>;
   ecs: EcsInstance;
@@ -13,15 +17,15 @@ export declare interface QueryFuncParams<
 }
 
 export declare type QueryFunc<
-  Needed extends ComponentTuple,
-  Optional extends ComponentOptionTuple = [],
-  Unwanted extends ComponentTuple = [],
+  Needed extends ComponentTuple = ComponentTuple,
+  Optional extends ComponentOptionTuple = ComponentOptionTuple,
+  Unwanted extends ComponentTuple = ComponentTuple,
 > = (params: QueryFuncParams<Needed, Optional, Unwanted>) => void;
 
 export class FuncQuery<
-  Needed extends ComponentTuple,
-  Optional extends ComponentOptionTuple = [],
-  Unwanted extends ComponentTuple = [],
+  Needed extends ComponentTuple = ComponentTuple,
+  Optional extends ComponentOptionTuple = ComponentOptionTuple,
+  Unwanted extends ComponentTuple = ComponentTuple,
 > {
   ecs: EcsInstance;
   needed: [...Needed];

@@ -1,14 +1,14 @@
-import { is_some, is_none, Result, Option } from 'onsreo';
+import { is_none, is_some, type Option, type Result } from 'onsreo';
 import { Bag } from './Bag';
-import { Component } from './Component';
-import { EcsInstance } from './EcsInstance';
-import { Entity } from './Entity';
+import type { Component } from './Component';
+import type { EcsInstance } from './EcsInstance';
+import type { Entity } from './Entity';
 
 export class EntityBuildError extends Error {
-  constructor(message: string, options?: ErrorOptions & { cause: any }) {
-    if (options?.cause?.cause) {
+  constructor(message: string, options?: ErrorOptions & { cause: unknown }) {
+    if (options?.cause) {
       super(message, {
-        cause: options.cause.cause,
+        cause: options.cause,
       });
     } else {
       super(message, options);

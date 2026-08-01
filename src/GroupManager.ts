@@ -1,6 +1,6 @@
-import { Option } from 'onsreo';
+import { optional, type Optional } from 'onsreo';
 import { Bag } from './Bag';
-import { Entity } from './Entity';
+import type { Entity } from './Entity';
 
 export class GroupManager {
   private _groups: Map<PropertyKey, Bag<Entity>>;
@@ -33,8 +33,8 @@ export class GroupManager {
    * @param group the group to retrieve
    * @returns the bag for the specified group
    */
-  getGroup(group: string): Option<Bag<Entity>> {
-    return this._groups.get(group);
+  getGroup(group: string): Optional<Bag<Entity>> {
+    return optional(this._groups.get(group));
   }
 
   /**
@@ -42,7 +42,9 @@ export class GroupManager {
    * @param entity the entity to delete
    */
   deleteEntity(entity: Entity): void {
-    this._groups.forEach(group => group.remove(entity));
+    this._groups.forEach((group) => {
+      group.remove(entity);
+    });
   }
 
   removeEntityFromGroup(entity: Entity, group: string): void {

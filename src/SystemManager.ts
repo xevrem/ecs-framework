@@ -1,27 +1,49 @@
-import { EcsInstance } from './EcsInstance';
-import {
+import { is_some } from 'onsreo';
+import type { Bag } from './Bag';
+import type { EcsInstance } from './EcsInstance';
+import type { Entity } from './Entity';
+import type {
   AnySystem,
-  type EntitySystemArgs,
-  type SystemRegistrationArgs,
+  EntitySystem,
+  EntitySystemArgs,
+  EntitySytemComponents,
+  SystemRegistrationArgs,
 } from './EntitySystem';
-import { Bag } from './Bag';
-import { Entity } from './Entity';
-import {
+import { FuncQuery, type QueryFunc } from './FuncQuery';
+import type {
   ComponentOptionTuple,
   ComponentTuple,
   SmartResolve,
   SmartUpdate,
 } from './types';
-import { FuncQuery, type QueryFunc } from './FuncQuery';
 
-export declare type FuncQuerySysEntry = [
-  func: (params: {
-    query: FuncQuery<any, any, any>;
-    ecs: EcsInstance;
-    delta: number;
-  }) => void,
-  funcQuery: FuncQuery<any, any, any>,
-];
+export declare type SystemToRegister<
+  Props extends object = object,
+  Needed extends ComponentTuple = [...ComponentTuple],
+  Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+  Unwanted extends ComponentTuple = [...ComponentTuple],
+  Mutated extends ComponentTuple = [...ComponentTuple],
+  ES extends EntitySystem<
+    Props,
+    Needed,
+    Optional,
+    Unwanted,
+    Mutated
+  > = EntitySystem<Props, Needed, Optional, Unwanted, Mutated>,
+> = new (
+  // args: SystemRegistrationArgs<Props> & EntitySytemComponents<Needed, Optional, Unwanted, Mutated>,
+  props: EntitySystemArgs<Props, Needed, Optional, Unwanted, Mutated>,
+  // props: ESA,
+) => ES;
+
+export declare type FuncQuerySysEntry<
+  Needed extends ComponentTuple = [...ComponentTuple],
+  Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+  Unwanted extends ComponentTuple = [...ComponentTuple],
+> = {
+  func: QueryFunc<Needed, Optional, Unwanted>;
+  query: FuncQuery<Needed, Optional, Unwanted>;
+};
 
 export class SystemManager {
   private _ecsInstance: EcsInstance;
@@ -71,23 +93,22 @@ export class SystemManager {
    * @param args the system registration arguments
    * @returns a reference to the registered system
    */
-  registerSystem<
-    Props,
-    SysArgs extends SystemRegistrationArgs<Props>,
-    EsArgs extends EntitySystemArgs<Props, any, any, any, any>,
-    Sys extends AnySystem<Props>,
-  >(System: new (args: EsArgs) => Sys, args: SysArgs): Sys {
-    const props: EsArgs = {
+  registerSystem<Props extends object>(
+    System: SystemToRegister<Props>,
+    args: SystemRegistrationArgs<Props>,
+  ): AnySystem<Props> {
+    const props = {
       id: this._nextId++,
       ecsInstance: this._ecsInstance,
       ...args,
-    } as any;
-    const system = new System(props);
+    };
+    const system = new System(props as any);
 
     system.buildQuery();
 
-    system.componentTypes.forEach(component => {
-      this._ecsInstance.componentManager.registerComponent(component);
+    system.componentTypes.forEach((component) => {
+      is_some(component) &&
+        this._ecsInstance.componentManager.registerComponent(component);
     });
     if (system.isReactive) {
       this._reactiveSystems.push(system);
@@ -153,7 +174,7 @@ export class SystemManager {
       system.query.validate(entity) && system.createEntity(entity);
     }
     for (let i = this._functionalCreateSystems.length; i--; ) {
-      const [_system, query] = this._functionalCreateSystems[i];
+      const { query } = this._functionalCreateSystems[i];
       query.entities.push(entity);
     }
   }
@@ -188,48 +209,11 @@ export class SystemManager {
       }
 
       for (let i = this._functionalAddSystems.length; i--; ) {
-        const [_system, query] = this._functionalAddSystems[i];
+        const { query } = this._functionalAddSystems[i];
         query.entities.push(entity);
       }
     }
   }
-
-  // IDEA: for when we introduce smart resolves
-  // resolveAdd(components: Component[]) {
-  //   const systems = this.systems;
-  //   // for-of is a little faster with sparse data
-  //   for (const system of systems) {
-  //     let valid = false;
-  //     for (const component of components) {
-  //       // IF any of the components added are valid,
-  //       valid = valid || system.query.isValidComponent(component);
-  //     }
-  //     // AND we're not an invalid entity
-  //     if (valid && system.query.isValidById(components[0].owner)) {
-  //       // THEN add this entity
-  //       system.addEntityById(components[0].owner);
-  //     }
-  //   }
-  // }
-
-  // IDEA: for when we introduce smart resolves
-  // resolveRemove(components: Component[]) {
-  //   const systems = this.systems;
-  //   // for-of is a little faster with sparse data
-  //   for (const system of systems) {
-  //     let needed = false;
-  //     for (const component of components) {
-  //       // IF any are a needed component
-  //       needed = needed || system.query.isNeededComponent(component);
-  //     }
-
-  //     // AND we're still considered valid
-  //     if (needed && system.query.isValidById(components[0].owner)) {
-  //       // THEN remove this entity
-  //       system.removeEntityById(components[0].owner);
-  //     }
-  //   }
-  // }
 
   /**
    * delete the given entity from all registered systems
@@ -249,9 +233,9 @@ export class SystemManager {
       system.query.validate(entity) && system.deleteEntity(entity);
     }
     for (let i = this._functionalDeleteSystems.length; i--; ) {
-      const [system, query] = this._functionalDeleteSystems[i];
+      const { query, func } = this._functionalDeleteSystems[i];
       query.entities.push(entity);
-      system({
+      func({
         delta: this._ecsInstance.delta,
         ecs: this._ecsInstance,
         query,
@@ -261,7 +245,6 @@ export class SystemManager {
   }
 
   /**
-   * IDEA: make update work like smart resolves (should be faster)
    * notify the registered reactive systems that any entities with the
    * supplied components should be added for processing
    * @param updated the arrays of components by owner requiring updates
@@ -273,7 +256,7 @@ export class SystemManager {
         const data = updated.get(owner);
         if (!data) continue;
         // IF any of the components added are valid,
-        const maybeValid = data.some(item => {
+        const maybeValid = data.some((item) => {
           if (item) {
             const [component, ignored] = item;
             return (
@@ -300,7 +283,7 @@ export class SystemManager {
     }, []);
     // then notify functional update systems to run against the updates
     for (let i = this._functionalUpdateSystems.length; i--; ) {
-      const [_system, query] = this._functionalUpdateSystems[i];
+      const { query } = this._functionalUpdateSystems[i];
       query.entities.add(entities);
     }
   }
@@ -321,7 +304,7 @@ export class SystemManager {
 
     // notify functional update systems to run against the entity
     for (let i = this._functionalUpdateSystems.length; i--; ) {
-      const [_system, query] = this._functionalUpdateSystems[i];
+      const { query } = this._functionalUpdateSystems[i];
       query.entities.push(entity);
     }
   }
@@ -337,7 +320,9 @@ export class SystemManager {
    * clean up all registred systems
    */
   cleanUp(): void {
-    this.systems.forEach(system => system.cleanSystem());
+    this.systems.forEach((system) => {
+      system.cleanSystem();
+    });
     this._staticSystems = [];
     this._reactiveSystems = [];
     this._systemTypes = new Map();
@@ -349,9 +334,9 @@ export class SystemManager {
    * create a functional system that runs every frame
    */
   withSystem<
-    Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
-    Unwanted extends ComponentTuple = [],
+    Needed extends ComponentTuple = [...ComponentTuple],
+    Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+    Unwanted extends ComponentTuple = [...ComponentTuple],
   >(
     data: [
       needed: [...Needed],
@@ -360,16 +345,22 @@ export class SystemManager {
     ],
     queryFunc: QueryFunc<Needed, Optional, Unwanted>,
   ): void {
-    this._functionalSystems.push([
-      queryFunc,
-      new FuncQuery<Needed, Optional, Unwanted>(
+    (
+      this._functionalSystems as unknown as FuncQuerySysEntry<
+        Needed,
+        Optional,
+        Unwanted
+      >[]
+    ).push({
+      func: queryFunc,
+      query: new FuncQuery<Needed, Optional, Unwanted>(
         this._ecsInstance,
         data[0],
         data?.[1],
         data?.[2],
         false,
       ),
-    ]);
+    });
   }
 
   /**
@@ -389,16 +380,22 @@ export class SystemManager {
     ],
     queryFunc: QueryFunc<Needed, Optional, Unwanted>,
   ): void {
-    this._functionalAddSystems.push([
-      queryFunc,
-      new FuncQuery<Needed, Optional, Unwanted>(
+    (
+      this._functionalAddSystems as unknown as FuncQuerySysEntry<
+        Needed,
+        Optional,
+        Unwanted
+      >[]
+    ).push({
+      func: queryFunc,
+      query: new FuncQuery<Needed, Optional, Unwanted>(
         this._ecsInstance,
         data[0],
         data?.[1],
         data?.[2],
-        true,
+        false,
       ),
-    ]);
+    });
   }
 
   /**
@@ -417,16 +414,22 @@ export class SystemManager {
     ],
     queryFunc: QueryFunc<Needed, Optional, Unwanted>,
   ): void {
-    this._functionalCreateSystems.push([
-      queryFunc,
-      new FuncQuery<Needed, Optional, Unwanted>(
+    (
+      this._functionalCreateSystems as unknown as FuncQuerySysEntry<
+        Needed,
+        Optional,
+        Unwanted
+      >[]
+    ).push({
+      func: queryFunc,
+      query: new FuncQuery<Needed, Optional, Unwanted>(
         this._ecsInstance,
         data[0],
         data?.[1],
         data?.[2],
-        true,
+        false,
       ),
-    ]);
+    });
   }
 
   /**
@@ -445,16 +448,22 @@ export class SystemManager {
     ],
     queryFunc: QueryFunc<Needed, Optional, Unwanted>,
   ): void {
-    this._functionalDeleteSystems.push([
-      queryFunc,
-      new FuncQuery<Needed, Optional, Unwanted>(
+    (
+      this._functionalDeleteSystems as unknown as FuncQuerySysEntry<
+        Needed,
+        Optional,
+        Unwanted
+      >[]
+    ).push({
+      func: queryFunc,
+      query: new FuncQuery<Needed, Optional, Unwanted>(
         this._ecsInstance,
         data[0],
         data?.[1],
         data?.[2],
-        true,
+        false,
       ),
-    ]);
+    });
   }
 
   /**
@@ -472,29 +481,35 @@ export class SystemManager {
       optional?: [...Optional],
       unwanted?: [...Unwanted],
     ],
-    queryFunc: QueryFunc<Needed, Optional, Unwanted>,
+    func: QueryFunc<Needed, Optional, Unwanted>,
   ): void {
-    this._functionalUpdateSystems.push([
-      queryFunc,
-      new FuncQuery<Needed, Optional, Unwanted>(
+    (
+      this._functionalUpdateSystems as unknown as FuncQuerySysEntry<
+        Needed,
+        Optional,
+        Unwanted
+      >[]
+    ).push({
+      func,
+      query: new FuncQuery<Needed, Optional, Unwanted>(
         this._ecsInstance,
         data[0],
         data?.[1],
         data?.[2],
-        true,
+        false,
       ),
-    ]);
+    });
   }
 
   runQuerySystems(delta: number): void {
-    this._functionalSystems.forEach(([func, query]) =>
+    this._functionalSystems.forEach(({ func, query }) => {
       func({
         query,
         ecs: this._ecsInstance,
         delta,
-      }),
-    );
-    this._functionalAddSystems.forEach(([func, query]) => {
+      });
+    });
+    this._functionalAddSystems.forEach(({ func, query }) => {
       func({
         query,
         ecs: this._ecsInstance,
@@ -502,7 +517,7 @@ export class SystemManager {
       });
       query.clear();
     });
-    this._functionalUpdateSystems.forEach(([func, query]) => {
+    this._functionalUpdateSystems.forEach(({ func, query }) => {
       func({
         query,
         ecs: this._ecsInstance,
@@ -510,7 +525,7 @@ export class SystemManager {
       });
       query.clear();
     });
-    this._functionalCreateSystems.forEach(([func, query]) => {
+    this._functionalCreateSystems.forEach(({ func, query }) => {
       func({
         query,
         ecs: this._ecsInstance,

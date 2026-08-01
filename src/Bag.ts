@@ -1,14 +1,28 @@
-import { Option, is_some } from 'onsreo';
+import { ArrayUtils } from 'evjkit';
+import {
+  isOptional,
+  isSome,
+  isSomeish,
+  none,
+  type Optional,
+  type Optionalish,
+  optional,
+  some,
+} from 'onsreo';
 
 export class Bag<T> {
-  private _data: Array<Option<T>> = [];
+  private _data: Array<Optional<T>> = [];
+  /** the length of the last populated non-None (or undefined) element */
   private _length = 0;
+  /** the number of populated non-None elements */
   private _count = 0;
+  /** the position of the last element */
   private _last = -1;
+  /** whether the last index needs to be re-calculated */
   private _invalidated = true;
 
   constructor(capacity = 16) {
-    this._data = new Array<Option<T>>(capacity);
+    this._data = new Array<Optional<T>>(capacity);
     this._length = 0;
   }
 
@@ -19,9 +33,9 @@ export class Bag<T> {
     let i = 0;
     const next = (): { value: T; done: boolean } => {
       const value = this._data[i++];
-      return value
+      return value._some
         ? {
-            value,
+            value: value.value,
             done: i >= this._length,
           }
         : next();
@@ -66,14 +80,14 @@ export class Bag<T> {
   /**
    * the base data structure of the bag
    */
-  get data(): Array<Option<T>> {
+  get data(): Array<Optional<T>> {
     return this._data;
   }
 
   lastIndex(start: number): number {
     if (this._last !== -1 && !this._invalidated) return this._last;
     for (let i = start; i--; ) {
-      if (this._data[i]) {
+      if (isSome(this._data[i])) {
         this._last = i;
         this._invalidated = false;
         return i;
@@ -85,20 +99,20 @@ export class Bag<T> {
   /**
    * return the last populated item
    */
-  get last(): Option<T> {
+  get last(): Optional<T> {
     return this._data[this.lastIndex(this._data.length)];
   }
 
   /**
    * return the first item
    */
-  get first(): Option<T> {
+  get first(): Optional<T> {
     const size = this._data.length;
     for (let i = 0; i < size; i++) {
       const item = this.get(i);
       if (item) return item;
     }
-    return undefined;
+    return none();
   }
 
   /**
@@ -107,7 +121,7 @@ export class Bag<T> {
    */
   collect(): T[] {
     return this._data.reduce<T[]>(
-      (acc, item) => (is_some(item) ? acc.addItem(item) : acc),
+      (acc, item) => (isSome(item) ? ArrayUtils.addItem(acc, item.value) : acc),
       [],
     );
   }
@@ -118,7 +132,8 @@ export class Bag<T> {
    */
   populated(): number[] {
     return this._data.reduce<number[]>(
-      (acc, item, index) => (is_some(item) ? acc.addItem(index) : acc),
+      (acc, item, index) =>
+        isSome(item) ? ArrayUtils.addItem(acc, index) : acc,
       [],
     );
   }
@@ -129,10 +144,10 @@ export class Bag<T> {
    * @param [context] the optional context to use
    */
   forEach(
-    args: (item: Option<T>, index: number, array: Array<Option<T>>) => void,
+    args: (item: Optional<T>, index: number, array: Array<Optional<T>>) => void,
     context?: Bag<T>,
   ): void {
-    return this._data.forEach(args, context);
+    this._data.forEach(args, context);
   }
 
   /**
@@ -143,12 +158,12 @@ export class Bag<T> {
    */
   map(
     args: (
-      item: Option<T>,
+      item: Optional<T>,
       index: number,
-      array: Array<Option<T>>,
-    ) => Option<T>,
+      array: Array<Optional<T>>,
+    ) => Optional<T>,
     context?: Bag<T>,
-  ): Array<Option<T>> {
+  ): Array<Optional<T>> {
     return this._data.map(args, context);
   }
 
@@ -159,9 +174,13 @@ export class Bag<T> {
    * @returns the results of the `filter` operation
    */
   filter(
-    args: (item: Option<T>, index: number, array: Array<Option<T>>) => boolean,
+    args: (
+      item: Optional<T>,
+      index: number,
+      array: Array<Optional<T>>,
+    ) => boolean,
     context?: Bag<T>,
-  ): Array<Option<T>> {
+  ): Array<Optional<T>> {
     return this._data.filter(args, context);
   }
 
@@ -174,9 +193,9 @@ export class Bag<T> {
   reduce<V>(
     args: (
       acc: V,
-      item: Option<T>,
+      item: Optional<T>,
       index: number,
-      array: Array<Option<T>>,
+      array: Array<Optional<T>>,
     ) => V,
     init: V,
   ): V {
@@ -189,15 +208,15 @@ export class Bag<T> {
    * @param end the optional context to use
    * @returns the results of the `slice` operation
    */
-  slice(start?: number, end?: number): Array<Option<T>> {
+  slice(start?: number, end?: number): Array<Optional<T>> {
     return this._data.slice(start, end);
   }
 
   some(
     predicate: (
-      value: Option<T>,
+      value: Optional<T>,
       index: number,
-      array: Array<Option<T>>,
+      array: Array<Optional<T>>,
     ) => boolean,
   ): boolean {
     return this._data.some(predicate);
@@ -208,8 +227,8 @@ export class Bag<T> {
    * @param index the index of the item to retrieve
    * @returns the item if found otherwise `undefined`
    */
-  get<U extends T>(index: Option<number>): Option<U> {
-    return is_some(index) ? (this._data[index] as U) : undefined;
+  get<U extends T>(index: Optionalish<number>): Optional<U> {
+    return isSomeish(index) ? (this._data[index] as Optional<U>) : none();
   }
 
   /**
@@ -218,9 +237,9 @@ export class Bag<T> {
    * @param value the value to set
    * @returns a copy of the value if successfully inserted, otherwise `undefined`
    */
-  set(index: number, value: Option<T>): Option<T> {
+  set(index: number, value: undefined | T | Optional<T>): Optional<T> {
     if (index < 0) {
-      return undefined;
+      return none();
     }
     if (index >= this._data.length) {
       this.grow(index * 2);
@@ -249,20 +268,30 @@ export class Bag<T> {
     if (!this._data[index] && value) this._count += 1;
     if (this._data[index] && !value) this._count -= 1;
     if (index > this._last) this._last = index;
-    this._data[index] = value;
-    return value;
+    if (isOptional(value)) {
+      this._data[index] = value;
+      return value;
+    } else {
+      const wrapped = optional(value);
+      this._data[index] = wrapped;
+      return wrapped;
+    }
   }
 
   /**
    * adds the given element to the end of the bags contents
    * @param element the element to add
    */
-  add(element: Option<T>): number {
+  add(element: T | Optional<T>): number {
     if (this._length >= this._data.length) {
       this.grow();
     }
     const index = this._length;
-    this._data[this._length] = element;
+    if (isOptional(element)) {
+      this._data[this._length] = element;
+    } else {
+      this._data[this._length] = some(element);
+    }
     this._length++;
     this._count += 1;
     if (index > this._last) this._last = index;
@@ -315,7 +344,10 @@ export class Bag<T> {
    * @param [compare] the optional comparator function to use
    * @returns `true` if found, `false` if not
    */
-  contains(element: T, compare = (a: T, b: Option<T>) => a === b): boolean {
+  contains(
+    element: T,
+    compare = (a: T, b: Optional<T>) => isSome(b) && a === b.value,
+  ): boolean {
     for (let i = this._length; i--; ) {
       if (compare(element, this._data[i])) return true;
     }
@@ -329,7 +361,7 @@ export class Bag<T> {
    * @returns `true` if found, `false` if not
    */
   includes(element: T, fromIndex = 0): boolean {
-    return this._data.includes(element, fromIndex);
+    return this._data.includes(some(element), fromIndex);
   }
 
   /**
@@ -337,8 +369,17 @@ export class Bag<T> {
    * @param element the element to remove
    * @returns the element removed or `undefined` if no element was found
    */
-  remove(element: T): Option<T> {
-    const index = this._data.indexOf(element);
+  remove(element: T | Optional<T>): Optional<T> {
+    let index: number = -1;
+    if (isOptional(element)) {
+      index = this._data.findIndex(
+        (el) => isSome(el) && isSome(element) && el.value === element.value,
+      );
+    } else {
+      // index = this._data.indexOf(some(element));
+      index = this._data.findIndex((el) => isSome(el) && el.value === element);
+    }
+    console.log('b:r::', index);
     if (index === this._last) this._invalidated = true;
     return this.removeAt(index);
   }
@@ -348,26 +389,35 @@ export class Bag<T> {
    * @param index the index for the element to remove
    * @returns the removed element or `undefined` if it was empty or out of bounds
    */
-  removeAt(index: number): Option<T> {
+  removeAt(index: number): Optional<T> {
     if (index < this._data.length && index >= 0) {
       const item = this._data[index];
-      this.set(index, undefined);
-      if (this._length < 0) this._length = 0;
+      const last = this.removeLast();
+      this.set(index, last);
+      if (this._length < 0) {
+        this._length = 0;
+      }
       return item;
     } else {
-      return undefined;
+      return none();
     }
   }
 
   /**
    * remove the element in the last filled position
-   * @returns the element if found or `undefined` if not
+   * @returns the Optional element (Some if found or None if not)
    */
-  removeLast(): Option<T> {
-    const index = this._length - 1;
-    const item = this._data[index];
-    this.set(index, undefined);
-    if (this._length < 0) this._length = 0;
+  removeLast(): Optional<T> {
+    const item = this._data[this._last];
+    this.set(this._last, none());
+    if (this._length < 0) {
+      this._length = 0;
+    } else {
+      this._length--;
+    }
+    if (isSome(item)) {
+      this._count--;
+    }
     this._invalidated = true;
     return item;
   }
@@ -379,7 +429,7 @@ export class Bag<T> {
   grow(size: number = 2 * this._data.length + 1): void {
     if (size <= this._data.length) return;
     this._data = this._data.concat(
-      new Array<Option<T>>(size - this._data.length),
+      new Array<Optional<T>>(size - this._data.length),
     );
   }
 }

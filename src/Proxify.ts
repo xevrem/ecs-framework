@@ -1,33 +1,35 @@
-import { EcsInstance } from './EcsInstance';
+import type { Option } from 'onsreo';
+import type { Component } from './Component';
+import type { EcsInstance } from './EcsInstance';
 
-export function proxify<T extends Object>(
+export function proxify<T extends object>(
   obj: T,
   ecs: EcsInstance,
   ignored: (keyof T)[] = [],
-  source: any = undefined,
+  source: Option<T> = undefined,
 ) {
-  let inner_source = source ? source : obj;
+  const inner_source = source ? source : obj;
 
   const modified = (Object.getOwnPropertyNames(obj) as (keyof T)[]).reduce<T>(
     (modified: T, prop: keyof T) => {
       if (prop in ignored) return modified;
       if (typeof modified[prop] === 'object') {
-        modified[prop] = proxify<any>(
-          modified[prop],
+        modified[prop] = proxify(
+          modified[prop] as T,
           ecs,
           ignored,
           inner_source,
-        );
+        ) as (typeof modified)[keyof T];
       }
       return modified;
     },
     obj,
   );
 
-  return new Proxy<any>(modified, {
+  return new Proxy(modified, {
     set(target, key, value, _receiver): boolean {
       target[key as keyof T] = value;
-      ecs.update(inner_source);
+      ecs.update(inner_source as Component);
       return true;
     },
   });

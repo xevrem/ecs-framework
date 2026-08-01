@@ -1,8 +1,18 @@
-import { type Option, is_some } from 'onsreo';
+import {
+  isNone,
+  isOptional,
+  isSome,
+  isSomeish,
+  none,
+  type Optional,
+  type Optionalish,
+  optional,
+  some,
+} from 'onsreo';
 import { Bag } from './Bag';
-import { EcsInstance } from './EcsInstance';
-import { Entity } from './Entity';
-import { Component } from './Component';
+import type { Component } from './Component';
+import type { EcsInstance } from './EcsInstance';
+import type { Entity } from './Entity';
 import { proxify } from './Proxify';
 
 export class ComponentManager {
@@ -53,11 +63,11 @@ export class ComponentManager {
    */
   getAllEntityComponents(entity: Entity): Record<string, Component> {
     const allComponents: Record<string, Component> = {};
-    this._components.forEach(components => {
-      if (!components) return;
-      const component = components.get(entity.id);
-      if (!component) return;
-      allComponents[component.constructor.name] = component;
+    this._components.forEach((components) => {
+      if (isNone(components)) return;
+      const component = components.value.get(entity.id);
+      if (isNone(component)) return;
+      allComponents[component.constructor.name] = component.value;
     });
     return allComponents;
   }
@@ -68,10 +78,10 @@ export class ComponentManager {
    * @param id id of entity for which to retrieve components
    * @returns a record with component entries by type name
    */
-  getAllEntityComponentsById(id: number): Option<Record<string, Component>> {
+  getAllEntityComponentsById(id: number): Optional<Record<string, Component>> {
     const entity = this._ecsInstance.getEntity(id);
-    if (!entity) return undefined;
-    return this.getAllEntityComponents(entity);
+    if (isNone(entity)) return none();
+    return some(this.getAllEntityComponents(entity.value));
   }
 
   /**
@@ -82,8 +92,8 @@ export class ComponentManager {
    */
   getComponentTypeByTypeName<C extends typeof Component>(
     name: string,
-  ): Option<C> {
-    return this._componentTypes.get(name) as Option<C>;
+  ): Optional<C> {
+    return optional(this._componentTypes.get(name)) as Optional<C>;
   }
 
   /**
@@ -92,11 +102,11 @@ export class ComponentManager {
    * @returns a bag of components of the type specified
    */
   getComponentsByType<C extends typeof Component>(
-    component: Option<C>,
-  ): Option<Bag<InstanceType<C>>> {
-    return is_some(component)
-      ? this._components.get(component.type)
-      : undefined;
+    component: Optional<C>,
+  ): Optional<Bag<InstanceType<C>>> {
+    return isSome(component)
+      ? this._components.get(component.value.type)
+      : none();
   }
 
   /**
@@ -107,11 +117,29 @@ export class ComponentManager {
    */
   getComponent<C extends typeof Component>(
     entity: Entity,
-    component: Option<C>,
-  ): Option<InstanceType<C>> {
-    return is_some(component)
-      ? this._components.get(component.type)?.get(entity.id)
-      : undefined;
+    component: Optionalish<C> | Optional<C>,
+  ): Optional<InstanceType<C>> {
+    if (isOptional(component)) {
+      if (isSome(component)) {
+        const maybeComp = this._components.get(component.value.type);
+        if (isSome(maybeComp)) {
+          return maybeComp.value.get(entity.id);
+        } else {
+          return none();
+        }
+      } else {
+        return none();
+      }
+    } else if (isSomeish(component)) {
+      const maybeComp = this._components.get(component.type);
+      if (isSome(maybeComp)) {
+        return maybeComp.value.get(entity.id);
+      } else {
+        return none();
+      }
+    } else {
+      return none();
+    }
   }
 
   /**
@@ -122,25 +150,30 @@ export class ComponentManager {
    */
   getComponentById<C extends typeof Component>(
     id: number,
-    component: Option<C>,
-  ): Option<InstanceType<C>> {
-    return is_some(component)
-      ? this._components.get(component.type)?.get(id)
-      : undefined;
+    component: Optional<C>,
+  ): Optional<InstanceType<C>> {
+    if (isSome(component)) {
+      const comps = this._components.get(component.value.type);
+      return isSome(comps) ? comps.value.get(id) : none();
+    } else {
+      return none();
+    }
   }
 
   getComponentOfTypeId<C extends typeof Component>(
     entity: Entity,
     typeId: number,
-  ): Option<InstanceType<C>> {
-    return this._components.get(typeId)?.get(entity.id);
+  ): Optional<InstanceType<C>> {
+    const comp = this._components.get(typeId);
+    return isSome(comp) ? comp.value.get(entity.id) : none();
   }
 
   getComponentByIdOfTypeId<C extends typeof Component>(
     id: number,
     typeId: number,
-  ): Option<InstanceType<C>> {
-    return this._components.get(typeId)?.get(id);
+  ): Optional<InstanceType<C>> {
+    const comp = this._components.get(typeId);
+    return isSome(comp) ? comp.value.get(id) : none();
   }
 
   /**
@@ -169,13 +202,15 @@ export class ComponentManager {
     auto: boolean = false,
   ): void {
     component.owner = id;
+    const maybeComponents = this._components.get(component.type);
+    if (isNone(maybeComponents)) return;
     if (auto) {
-      proxify(component, this._ecsInstance, ['type', 'owner']);
-      this._components
-        .get(component.type)
-        ?.set(id, proxify(component, this._ecsInstance, ['type', 'owner']));
+      maybeComponents.value.set(
+        id,
+        proxify(component, this._ecsInstance, ['type', 'owner']),
+      );
     } else {
-      this._components.get(component.type)?.set(id, component);
+      maybeComponents.value.set(id, component);
     }
   }
 
@@ -200,21 +235,26 @@ export class ComponentManager {
    */
   removeAllComponents(entity: Entity): void {
     for (let i = 0; i < this._components.length; i++) {
-      this._components.get(i)?.set(entity.id, undefined);
+      const maybeComponents = this._components.get(i);
+      if (isSome(maybeComponents)) {
+        maybeComponents.value.set(entity.id, undefined);
+      }
     }
   }
-
   /**
    * remove the specific component instance from its owner
    * @param component the component instance to remove
    */
   removeComponent<C extends Component>(component: C): void {
-    this._components.get(component.type)?.set(component.owner, undefined);
+    const maybeComponents = this._components.get(component.type);
+    if (isSome(maybeComponents)) {
+      maybeComponents.value.set(component.owner, undefined);
+    }
   }
 
   removeComponents<C extends Component>(components: C[]): void {
     for (const component of components) {
-      this._components.get(component.type)?.set(component.owner, undefined);
+      this.removeComponent(component);
     }
   }
 
@@ -226,14 +266,20 @@ export class ComponentManager {
     entity: Entity,
     component: C,
   ): void {
-    this._components.get(component.type)?.set(entity.id, undefined);
+    const maybeComponents = this._components.get(component.type);
+    if (isSome(maybeComponents)) {
+      maybeComponents.value.set(entity.id, undefined);
+    }
   }
 
   removeComponentTypeById<C extends typeof Component>(
     id: number,
     component: C,
   ): void {
-    this._components.get(component.type)?.set(id, undefined);
+    const maybeComponents = this._components.get(component.type);
+    if (isSome(maybeComponents)) {
+      maybeComponents.value.set(id, undefined);
+    }
   }
 
   /**
@@ -252,7 +298,8 @@ export class ComponentManager {
    */
   hasComponentOfTypeId(entity: Entity, typeId: number): boolean {
     if (typeId < this._components.capacity) {
-      return this._components.get(typeId)?.has(entity.id) ?? false;
+      const maybeComponents = this._components.get(typeId);
+      return isSome(maybeComponents) && maybeComponents.value.has(entity.id);
     }
     return false;
   }
@@ -265,11 +312,11 @@ export class ComponentManager {
    */
   hasComponent<C extends typeof Component>(
     entity: Entity,
-    componentType: Option<C>,
+    componentType: Optional<C>,
   ): boolean {
     return (
-      is_some(componentType) &&
-      this.hasComponentOfTypeId(entity, componentType.type)
+      isSome(componentType) &&
+      this.hasComponentOfTypeId(entity, componentType.value.type)
     );
   }
 
@@ -280,7 +327,8 @@ export class ComponentManager {
    * @returns `true` if the entity has the component otherwise `false`
    */
   hasComponentByIdOfTypeId(id: number, typeId: number): boolean {
-    return this._components.get(typeId)?.has(id) ?? false;
+    const maybeComponents = this._components.get(typeId);
+    return isSome(maybeComponents) && maybeComponents.value.has(id);
   }
 
   /**
@@ -291,11 +339,11 @@ export class ComponentManager {
    */
   hasComponentById<C extends typeof Component>(
     id: number,
-    componentType: Option<C>,
+    componentType: Optional<C>,
   ): boolean {
     return (
-      is_some(componentType) &&
-      this.hasComponentByIdOfTypeId(id, componentType.type)
+      isSome(componentType) &&
+      this.hasComponentByIdOfTypeId(id, componentType.value.type)
     );
   }
 
@@ -307,9 +355,12 @@ export class ComponentManager {
    */
   hasComponentByTagOfTypeId(tag: string, typeId: number): boolean {
     const entity = this._ecsInstance.getEntityByTag(tag);
-    return (
-      is_some(entity) && (this._components.get(typeId)?.has(entity.id) ?? false)
-    );
+    if (isNone(entity)) return false;
+    return this.hasComponentOfTypeId(entity.value, typeId);
+    // const maybeComponents = this._components.get(typeId);
+    // return (
+    //   isSome(maybeComponents) && maybeComponents.value.has(entity.value.id)
+    // );
   }
 
   /**
@@ -320,18 +371,19 @@ export class ComponentManager {
    */
   hasComponentByTag<C extends typeof Component>(
     tag: string,
-    component: Option<C>,
+    component: Optional<C>,
   ): boolean {
     return (
-      is_some(component) && this.hasComponentByTagOfTypeId(tag, component.type)
+      isSome(component) &&
+      this.hasComponentByTagOfTypeId(tag, component.value.type)
     );
   }
 
   reset(): void {
     for (let i = 0; i < this._components.length; i++) {
       const components = this._components.get(i);
-      if (components) {
-        components.clear();
+      if (isSome(components)) {
+        components.value.clear();
       }
     }
   }
@@ -341,11 +393,14 @@ export class ComponentManager {
    */
   cleanUp(): void {
     for (let i = 0; i < this._components.length; i++) {
-      this._components.get(i)?.clear();
+      const maybeComponents = this._components.get(i);
+      if (isSome(maybeComponents)) {
+        maybeComponents.value.clear();
+      }
     }
     this._components.clear();
     // reset the types
-    this._componentTypes.forEach(componentType => {
+    this._componentTypes.forEach((componentType) => {
       componentType.type = -1;
     });
     this._componentTypes.clear();

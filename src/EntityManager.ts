@@ -1,4 +1,4 @@
-import { Option } from 'onsreo';
+import type { Option } from 'onsreo';
 import { Bag } from './Bag';
 import { Entity } from './Entity';
 

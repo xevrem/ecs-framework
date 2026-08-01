@@ -1,5 +1,5 @@
-import { Option } from 'onsreo';
-import { Entity } from './Entity';
+import { optional, type Optional } from 'onsreo';
+import type { Entity } from './Entity';
 
 export class TagManager {
   _tags: Map<string, Entity>;
@@ -13,8 +13,8 @@ export class TagManager {
    * @param tag the tag to retrieve
    * @returns the entity if tagged, otherwise `undefined`
    */
-  getEntityByTag(tag: string): Option<Entity> {
-    return this._tags.get(tag);
+  getEntityByTag(tag: string): Optional<Entity> {
+    return optional(this._tags.get(tag));
   }
 
   /**

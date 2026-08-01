@@ -1,4 +1,5 @@
 import 'evjkit';
+
 export * from './Bag';
 export * from './Component';
 export * from './ComponentManager';
@@ -10,8 +11,8 @@ export * from './EntityManager';
 export * from './EntitySystem';
 export * from './FuncQuery';
 export * from './GroupManager';
-export * from './SystemManager';
-export * from './TagManager';
 export * from './Query';
 export * from './Scheduler';
+export * from './SystemManager';
+export * from './TagManager';
 export type * from './types';

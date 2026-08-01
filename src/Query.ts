@@ -1,14 +1,15 @@
-import { Bag } from './Bag';
-import { EcsInstance } from './EcsInstance';
-import { Component } from './Component';
-import { Entity } from './Entity';
-import {
+import type { Bag } from './Bag';
+import type { Component } from './Component';
+import type { EcsInstance } from './EcsInstance';
+import type { Entity } from './Entity';
+import type {
   ComponentOptionTuple,
   ComponentTuple,
   JoinedData,
   JoinedQuery,
   JoinedResult,
   OrderedComponentOptionTuple,
+  OrderedComponentTuple,
 } from './types';
 
 export declare interface QueryArgs<
@@ -23,9 +24,9 @@ export declare interface QueryArgs<
 }
 
 export class Query<
-  Needed extends ComponentTuple = [],
-  Optional extends ComponentOptionTuple = [],
-  Unwanted extends ComponentTuple = [],
+  Needed extends ComponentTuple = ComponentTuple,
+  Optional extends ComponentOptionTuple = ComponentOptionTuple,
+  Unwanted extends ComponentTuple = ComponentTuple,
 > {
   private _ecsInstance: EcsInstance;
   private _needed: [...Needed];
@@ -78,7 +79,8 @@ export class Query<
         if (this._ecsInstance.hasComponent(entity, this._unwanted[i]))
           continue entityLoop;
       }
-      const components: JoinedData<Needed, Optional> = [] as any;
+      const needed: OrderedComponentTuple<Needed> =
+        [] as OrderedComponentTuple<Needed>;
       // for the following for-loops, order maters
       for (let i = 0; i < this._needed.length; i++) {
         const component = this._ecsInstance.getComponent(
@@ -86,16 +88,20 @@ export class Query<
           this._needed[i],
         );
         if (!component) continue entityLoop;
-        components.addItem(component);
+        needed.addItem(component);
       }
 
+      const optional: OrderedComponentOptionTuple<Optional> =
+        [] as OrderedComponentOptionTuple<Optional>;
       for (let i = 0; i < this._optional.length; i++) {
         const component = this._ecsInstance.getComponent(
           entity,
           this._optional[i],
-        ) as OrderedComponentOptionTuple<Optional>[number];
-        components.push(component);
+        );
+        optional.push(component);
       }
+
+      const components: JoinedData<Needed, Optional> = [...needed, ...optional];
       this._data.push([components, entity]);
     }
   }

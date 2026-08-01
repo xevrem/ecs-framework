@@ -1,58 +1,87 @@
-import { Option } from 'onsreo';
+import type { Option } from 'onsreo';
 import { Bag } from './Bag';
-import { Entity } from './Entity';
-import { EcsInstance } from './EcsInstance';
+import type { EcsInstance } from './EcsInstance';
+import type { Entity } from './Entity';
 import { Query } from './Query';
-import {
+import type {
   ComponentOptionTuple,
   ComponentTuple,
   JoinedResult,
   SmartUpdate,
 } from './types';
 
-export declare type AnySystemType<Props = any> = typeof EntitySystem<
-  Props,
-  any,
-  any,
-  any,
-  any
->;
-export declare type AnySystem<Props = any> = EntitySystem<
-  Props,
-  any,
-  any,
-  any,
-  any
->;
+export type AnySystemType<
+  Props extends object = object,
+  Needed extends ComponentTuple = [...ComponentTuple],
+  Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+  Unwanted extends ComponentTuple = [...ComponentTuple],
+  Mutated extends ComponentTuple = [...ComponentTuple],
+  EST extends typeof EntitySystem<
+    Props,
+    Needed,
+    Optional,
+    Unwanted,
+    Mutated
+  > = typeof EntitySystem<Props, Needed, Optional, Unwanted, Mutated>,
+> = EST;
+// typeof EntitySystem<Props>;
 
-export declare type SystemRegistrationArgs<Props = any> = {
+export type AnySystem<
+  Props extends object = object,
+  Needed extends ComponentTuple = [...ComponentTuple],
+  Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+  Unwanted extends ComponentTuple = [...ComponentTuple],
+  Mutated extends ComponentTuple = [...ComponentTuple],
+  ES extends EntitySystem<
+    Props,
+    Needed,
+    Optional,
+    Unwanted,
+    Mutated
+  > = EntitySystem<Props, Needed, Optional, Unwanted, Mutated>,
+> = ES;
+
+export type SystemRegistrationArgs<Props = object> = {
   reactive?: Option<boolean>;
   priority?: Option<number>;
 } & {
   [Key in keyof Props]: Props[Key];
 };
 
-export declare type EntitySystemArgs<
-  Props = any,
-  Needed extends ComponentTuple = [],
-  Optional extends ComponentOptionTuple = [],
-  Unwanted extends ComponentTuple = [],
-  Mutated extends ComponentTuple = [],
-> = SystemRegistrationArgs<Props> & {
-  id: number;
-  ecsInstance: EcsInstance;
+// type foo = InstanceType<EntitySystem>
+export type EntitySytemComponents<
+  Needed extends ComponentTuple = [...ComponentTuple],
+  Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+  Unwanted extends ComponentTuple = [...ComponentTuple],
+  Mutated extends ComponentTuple = [...ComponentTuple],
+> = {
   needed: [...Needed];
   optional?: [...Optional];
   unwanted?: [...Unwanted];
   mutated?: [...Mutated];
 };
 
+export type EntitySystemEcsInfo = {
+  id: number;
+  ecsInstance: EcsInstance;
+};
+
+export declare type EntitySystemArgs<
+  Props extends object = object,
+  Needed extends ComponentTuple = [...ComponentTuple],
+  Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+  Unwanted extends ComponentTuple = [...ComponentTuple],
+  Mutated extends ComponentTuple = [...ComponentTuple],
+> = SystemRegistrationArgs<Props> &
+  EntitySystemEcsInfo &
+  EntitySytemComponents<Needed, Optional, Unwanted, Mutated>;
+
 export class EntitySystem<
-  Props = any,
-  Needed extends ComponentTuple = [],
-  Optional extends ComponentOptionTuple = [],
-  Unwanted extends ComponentTuple = [],
-  Mutated extends ComponentTuple = [],
+  Props extends object = object,
+  Needed extends ComponentTuple = [...ComponentTuple],
+  Optional extends ComponentOptionTuple = [...ComponentOptionTuple],
+  Unwanted extends ComponentTuple = [...ComponentTuple],
+  Mutated extends ComponentTuple = [...ComponentTuple],
 > {
   static id = -1;
   static _before: AnySystemType[];
@@ -74,13 +103,13 @@ export class EntitySystem<
   mutated!: [...Mutated];
 
   static before(ids: AnySystemType[]) {
-    this._before = ids;
-    return this;
+    EntitySystem._before = ids;
+    return EntitySystem;
   }
 
   static after(ids: AnySystemType[]) {
-    this._after = ids;
-    return this;
+    EntitySystem._after = ids;
+    return EntitySystem;
   }
 
   constructor(
@@ -167,8 +196,8 @@ export class EntitySystem<
     this._query = new Query<Needed, Optional, Unwanted>({
       ecsInstance: this._ecsInstance,
       needed: this.needed,
-      optional: this.optional || ([] as any),
-      unwanted: this.unwanted || ([] as any),
+      optional: this.optional || [],
+      unwanted: this.unwanted || [],
     });
   }
 
@@ -284,7 +313,7 @@ export class EntitySystem<
    * all owned entities
    */
   cleanSystem(): void {
-    this.cleanUp && this.cleanUp(this._entities);
+    this.cleanUp?.(this._entities);
     this._entities.clear();
   }
 
@@ -341,7 +370,7 @@ export class EntitySystem<
   }
 
   resetSystem(): void {
-    this.reset && this.reset();
+    this.reset?.();
     this._entities.clear();
   }
 

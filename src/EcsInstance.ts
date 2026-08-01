@@ -1,26 +1,21 @@
-import { is_none, is_some, Option } from 'onsreo';
-import { EntityManager } from './EntityManager';
+import { isNone, isSome, type Optional } from 'onsreo';
+import { Bag } from './Bag';
+import { type Component, isComponent } from './Component';
 import { ComponentManager } from './ComponentManager';
-import { SystemManager } from './SystemManager';
-import { TagManager } from './TagManager';
+import type { Entity } from './Entity';
+import { EntityBuilder } from './EntityBuilder';
+import { EntityManager } from './EntityManager';
+import type { AnySystem, SystemRegistrationArgs } from './EntitySystem';
+import type { QueryFunc } from './FuncQuery';
 import { GroupManager } from './GroupManager';
 import { Scheduler } from './Scheduler';
-import {
-  AnySystem,
-  EntitySystemArgs,
-  SystemRegistrationArgs,
-} from './EntitySystem';
-import { Bag } from './Bag';
-import { EntityBuilder } from './EntityBuilder';
-import { type QueryFunc } from './FuncQuery';
-import { Entity } from './Entity';
-import { Component, isComponent } from './Component';
-import {
+import { SystemManager, type SystemToRegister } from './SystemManager';
+import { TagManager } from './TagManager';
+import type {
   ComponentOptionTuple,
   ComponentTuple,
   JoinedData,
   JoinedResult,
-  OrderedComponentOptionTuple,
   OrderedComponentTuple,
   SmartResolve,
   SmartUpdate,
@@ -167,7 +162,7 @@ export class EcsInstance {
     this._deleting.setBag(entities);
   }
 
-  getComponentsByType(component: typeof Component): Option<Bag<Component>> {
+  getComponentsByType(component: typeof Component): Optional<Bag<Component>> {
     return this.componentManager.getComponentsByType(component);
   }
 
@@ -179,8 +174,8 @@ export class EcsInstance {
    */
   getComponent<C extends typeof Component>(
     entity: Entity,
-    componentType: Option<C>,
-  ): Option<InstanceType<C>> {
+    componentType: Optional<C>,
+  ): Optional<InstanceType<C>> {
     return this.componentManager.getComponent(entity, componentType);
   }
 
@@ -192,17 +187,17 @@ export class EcsInstance {
    */
   getComponentById<C extends typeof Component>(
     id: number,
-    componentType: Option<C>,
-  ): Option<InstanceType<C>> {
+    componentType: Optional<C>,
+  ): Optional<InstanceType<C>> {
     return this.componentManager.getComponentById(id, componentType);
   }
 
   getComponentByTag<C extends typeof Component>(
     tag: string,
-    componentType: Option<C>,
-  ): Option<InstanceType<C>> {
+    componentType: Optional<C>,
+  ): Optional<InstanceType<C>> {
     const entity = this.getEntityByTag(tag);
-    return is_some(entity)
+    return isSome(entity)
       ? this.componentManager.getComponent(entity, componentType)
       : undefined;
   }
@@ -216,7 +211,7 @@ export class EcsInstance {
   getComponentOfTypeId<T extends typeof Component>(
     entity: Entity,
     typeId: number,
-  ): Option<InstanceType<T>> {
+  ): Optional<InstanceType<T>> {
     return this.componentManager.getComponentOfTypeId(entity, typeId);
   }
 
@@ -225,7 +220,7 @@ export class EcsInstance {
    * @param id the id of the entity requested
    * @returns the required entity if found or `undefined`
    */
-  getEntity(id: number): Option<Entity> {
+  getEntity(id: number): Optional<Entity> {
     return this.entityManager.getEntity(id);
   }
 
@@ -234,7 +229,7 @@ export class EcsInstance {
    * @param tag the tag to retrieve
    * @returns the entity if tagged, otherwise `undefined`
    */
-  getEntityByTag(tag: string): Option<Entity> {
+  getEntityByTag(tag: string): Optional<Entity> {
     return this.tagManager.getEntityByTag(tag);
   }
 
@@ -247,7 +242,7 @@ export class EcsInstance {
    * @param group the group to retrieve
    * @returns the bag for the specified group
    */
-  getGroup(group: string): Option<Bag<Entity>> {
+  getGroup(group: string): Optional<Bag<Entity>> {
     return this.groupManager.getGroup(group);
   }
 
@@ -269,7 +264,7 @@ export class EcsInstance {
    */
   hasComponent<C extends typeof Component>(
     entity: Entity,
-    componentType: Option<C>,
+    componentType: Optional<C>,
   ): boolean {
     return this.componentManager.hasComponent(entity, componentType);
   }
@@ -292,7 +287,7 @@ export class EcsInstance {
    */
   hasComponentById<C extends typeof Component>(
     id: number,
-    componentType: Option<C>,
+    componentType: Optional<C>,
   ): boolean {
     return this.componentManager.hasComponentById(id, componentType);
   }
@@ -314,7 +309,7 @@ export class EcsInstance {
    */
   hasComponentByTag<C extends typeof Component>(
     tag: string,
-    component: Option<C>,
+    component: Optional<C>,
   ): boolean {
     return this.componentManager.hasComponentByTag(tag, component);
   }
@@ -336,19 +331,17 @@ export class EcsInstance {
   }
 
   registerComponents(components: Record<PropertyKey, typeof Component>): void {
-    Object.values(components).forEach(value => {
+    Object.values(components).forEach((value) => {
       if (isComponent(value)) {
         this.registerComponent(value);
       }
     });
   }
 
-  registerSystem<
-    Props,
-    SysArgs extends SystemRegistrationArgs<Props>,
-    EsArgs extends EntitySystemArgs<Props, any, any, any>,
-    Sys extends AnySystem<Props>,
-  >(System: new (args: EsArgs) => Sys, args: SysArgs): Sys {
+  registerSystem<Props extends object>(
+    System: SystemToRegister<Props>,
+    args: SystemRegistrationArgs<Props>,
+  ): AnySystem<Props> {
     return this.systemManager.registerSystem(System, args);
   }
 
@@ -384,7 +377,7 @@ export class EcsInstance {
    */
   resolve(entity: Entity, ignoredSystems: number[] = []): void {
     // do not resolve entities that are already being created
-    if (is_some(this._creating.get(entity.id))) return;
+    if (isSome(this._creating.get(entity.id))) return;
     const ignored: boolean[] = [];
     for (let i = ignoredSystems.length; i--; ) {
       ignored[ignoredSystems[i]] = true;
@@ -400,7 +393,7 @@ export class EcsInstance {
    */
   resolveById(id: number, ignoredSystems: number[] = []): void {
     // do not resolve entities that are already being created
-    if (is_some(this._creating.get(id))) return;
+    if (isSome(this._creating.get(id))) return;
     const ignored: boolean[] = [];
     for (let i = ignoredSystems.length; i--; ) {
       ignored[ignoredSystems[i]] = true;
@@ -630,7 +623,7 @@ export class EcsInstance {
     needed?: [...Needed],
     optional?: [...Optional],
     unwanted?: [...Unwanted],
-  ): Option<JoinedResult<Needed, Optional>> {
+  ): Optional<JoinedResult<Needed, Optional>> {
     const id = entity.id;
     let valid = true;
     const result: OrderedComponentTuple<Needed> =
@@ -654,7 +647,7 @@ export class EcsInstance {
           ?.get(id);
         valid = (value && valid) as boolean;
         if (!valid) break;
-        result.push(value as any);
+        result.push(value as Component);
       }
 
       if (!valid) return null;
@@ -665,7 +658,7 @@ export class EcsInstance {
         const value = this.componentManager.components
           .get(optional[j]?.type)
           ?.get(id);
-        result.push(value as any);
+        result.push(value as Component);
       }
     }
 
@@ -687,7 +680,10 @@ export class EcsInstance {
       const entity = entities[i];
       const id = entity.id;
       let valid = true;
-      const result: [...Needed, ...Optional] = [] as any;
+      const result: [...Needed, ...Optional] = [] as unknown as [
+        ...Needed,
+        ...Optional,
+      ];
 
       if (unwanted) {
         for (let j = unwanted ? unwanted.length : 0; j--; ) {
@@ -707,7 +703,7 @@ export class EcsInstance {
             ?.get(id);
           valid = (value && valid) as boolean;
           if (!valid) break;
-          result.push(value as any);
+          result.push(value as Optional[number]);
         }
 
         if (!valid) continue;
@@ -718,7 +714,7 @@ export class EcsInstance {
           const value = this.componentManager.components
             .get(optional[j]?.type)
             ?.get(id);
-          result.push(value as any);
+          result.push(value as Optional[number]);
         }
       }
 
@@ -910,7 +906,7 @@ export class EcsInstance {
     optional?: [...Optional],
   ): JoinedData<Needed, Optional> {
     const entity = this.getEntity(id);
-    if (is_none(entity)) throw new Error('ID DOES NOT CORRESPOND TO ENTITY!');
+    if (isNone(entity)) throw new Error('ID DOES NOT CORRESPOND TO ENTITY!');
     const results = this._joiner(entity, needed, optional);
     if (results) {
       const [comps, _ent] = results;
@@ -928,7 +924,7 @@ export class EcsInstance {
     optional?: [...Optional],
   ): JoinedData<Needed, Optional> {
     const entity = this.getEntityByTag(tag);
-    if (is_none(entity)) throw new Error('TAG DOES NOT CORRESPOND TO ENTITY!');
+    if (isNone(entity)) throw new Error('TAG DOES NOT CORRESPOND TO ENTITY!');
     const results = this._joiner(entity, needed, optional);
     if (results) {
       const [comps, _ent] = results;
@@ -950,7 +946,7 @@ export class EcsInstance {
         const components = this.componentManager.components.get(needed[j].type);
         if (components) {
           const component = components.get(i);
-          if (is_none(component)) {
+          if (isNone(component)) {
             valid = false;
             break;
           }

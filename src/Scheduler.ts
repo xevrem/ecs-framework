@@ -1,20 +1,20 @@
-import { Component } from './Component';
-import { AnySystem, EntitySystem } from './EntitySystem';
+import type { Component } from './Component';
+import type { AnySystem, EntitySystem } from './EntitySystem';
 
 export class Scheduler {
-  private _systems: EntitySystem<any, any, any, any, any>[] = [];
+  private _systems: EntitySystem[] = [];
 
   /**
    * currently scheduled systems
    */
-  get systems(): EntitySystem<any, any, any, any, any>[] {
+  get systems(): EntitySystem[] {
     return this._systems;
   }
 
   /**
    * set the scheduled systems
    */
-  set systems(value: EntitySystem<any, any, any, any, any>[]) {
+  set systems(value: EntitySystem[]) {
     this._systems = value;
   }
 
@@ -30,19 +30,15 @@ export class Scheduler {
    */
   sortSystems(): void {
     this._systems.sort(
-      (
-        a: EntitySystem<any, any, any, any, any>,
-        b: EntitySystem<any, any, any, any, any>,
-      ) => b.priority - a.priority,
+      (a: EntitySystem, b: EntitySystem) => b.priority - a.priority,
     );
   }
 
   determineDependants(system: AnySystem) {
-    //
-    system.needed.forEach((component: Component) => {});
+    // system.needed.forEach((_component: Component) => {});
   }
 
-  determineDependencies(system: AnySystem) {
+  determineDependencies(_system: AnySystem) {
     //
   }
 
