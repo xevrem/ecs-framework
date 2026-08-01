@@ -1,10 +1,10 @@
 {
   "compilerOptions": {
     "baseUrl": "./",
-    "target": "es2015",
+    "target": "es2021",
     "lib": ["esnext", "dom", "dom.iterable"],
     "module": "esnext",
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "noEmit": true,
     "esModuleInterop": true,
     "downlevelIteration": true,
@@ -12,7 +12,7 @@
     "allowSyntheticDefaultImports": true,
     "strict": true,
     "skipLibCheck": false,
-    "resolveJsonModule": true,
+    "resolveJsonModule": true
   },
-  "exclude": ["dist"],
+  "exclude": ["dist"]
 }
