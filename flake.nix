@@ -11,6 +11,7 @@
         pkgs.mkShell {
           packages = with pkgs; [
             biome
+            gh
             nodejs_24
             pnpm
             prettier
