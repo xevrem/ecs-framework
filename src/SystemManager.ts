@@ -1,5 +1,7 @@
-import { is_some } from 'onsreo';
+import { ArrayUtils } from 'evjkit';
+import { isSome, isSomeish, type Optional, optional } from 'onsreo';
 import type { Bag } from './Bag';
+import type { Component } from './Component';
 import type { EcsInstance } from './EcsInstance';
 import type { Entity } from './Entity';
 import type {
@@ -79,12 +81,10 @@ export class SystemManager {
    * WARNING this is a debug function
    * get the system registered by the specified class name
    * @param name class name of the registered system
-   * @returns the registered system with the given name
+   * @returns the registered system with the given name, or none if not registered
    */
-  getSystemByTypeName<T extends AnySystem>(name: string): T {
-    const system = this._systemTypes.get(name);
-    if (!system) throw new Error('SYSTEM DOES NOT EXIST!');
-    return system as T;
+  getSystemByTypeName<T extends AnySystem>(name: string): Optional<T> {
+    return optional(this._systemTypes.get(name) as T | undefined);
   }
 
   /**
@@ -107,8 +107,10 @@ export class SystemManager {
     system.buildQuery();
 
     system.componentTypes.forEach((component) => {
-      is_some(component) &&
-        this._ecsInstance.componentManager.registerComponent(component);
+      isSomeish(component) &&
+        this._ecsInstance.componentManager.registerComponent(
+          component as unknown as typeof Component,
+        );
     });
     if (system.isReactive) {
       this._reactiveSystems.push(system);
@@ -186,9 +188,9 @@ export class SystemManager {
    */
   resolveEntities(resolving: Bag<SmartResolve>): void {
     for (let i = resolving.length; i--; ) {
-      const data = resolving.get(i);
-      if (!data) continue;
-      const [entity, ignored] = data;
+      const maybeData = resolving.get(i);
+      if (!isSome(maybeData)) continue;
+      const [entity, ignored] = maybeData.value;
       for (let i = this._staticSystems.length; i--; ) {
         const system = this._staticSystems[i];
         if (ignored[system.id]) continue;
@@ -253,12 +255,13 @@ export class SystemManager {
     for (let i = this._systems.length; i--; ) {
       const system = this._systems[i];
       for (let owner = updated.length; owner--; ) {
-        const data = updated.get(owner);
-        if (!data) continue;
+        const maybeData = updated.get(owner);
+        if (!isSome(maybeData)) continue;
+        const data = maybeData.value;
         // IF any of the components added are valid,
         const maybeValid = data.some((item) => {
-          if (item) {
-            const [component, ignored] = item;
+          if (isSome(item)) {
+            const [component, ignored] = item.value;
             return (
               !ignored[system.id] && system.query.isValidComponent(component)
             );
@@ -278,13 +281,15 @@ export class SystemManager {
     }
     // get all All populated entity entries
     const entities = updated.populated().reduce<Entity[]>((entities, id) => {
-      const maybe_entity = this._ecsInstance.getEntity(id);
-      return maybe_entity ? entities.addItem(maybe_entity) : entities;
+      const maybeEntity = this._ecsInstance.getEntity(id);
+      return isSome(maybeEntity)
+        ? ArrayUtils.addItem(entities, maybeEntity.value)
+        : entities;
     }, []);
     // then notify functional update systems to run against the updates
     for (let i = this._functionalUpdateSystems.length; i--; ) {
       const { query } = this._functionalUpdateSystems[i];
-      query.entities.add(entities);
+      ArrayUtils.add(query.entities, entities);
     }
   }
 
