@@ -92,6 +92,19 @@ describe('EntitySystem', () => {
     });
   });
 
+  it('should accept an entity again after it was removed', () => {
+    ecsRig((rig) => {
+      const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
+      const entity = rig.ecs.createEntity();
+      system.addEntity(entity);
+      expect(system.entities.count).toEqual(1);
+      system.removeEntity(entity);
+      expect(system.entities.count).toEqual(0);
+      system.addEntity(entity);
+      expect(system.entities.count).toEqual(1);
+    });
+  });
+
   it('should handle deleting entities', () => {
     ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
