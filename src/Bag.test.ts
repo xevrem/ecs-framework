@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { isSome, some } from 'onsreo';
+import { isSome, none, some } from 'onsreo';
 import { Bag } from './Bag';
 
 describe('Bag', () => {
@@ -255,5 +255,176 @@ describe('Bag', () => {
     bag.set(bag.capacity + 5, some(42));
     expect(bag.capacity).toEqual(2 * (16 + 5));
     expect(bag.get(21)).toEqual(some(42));
+  });
+
+  describe('has', () => {
+    it('should be true for a populated index', () => {
+      const bag = new Bag<number>();
+      bag.set(0, some(42));
+      expect(bag.has(0)).toBe(true);
+    });
+
+    it('should be false for a never-set index', () => {
+      const bag = new Bag<number>();
+      bag.set(3, some(42));
+      expect(bag.has(1)).toBe(false);
+    });
+
+    it('should be false for negative and out-of-range indexes', () => {
+      const bag = new Bag<number>();
+      bag.set(0, some(42));
+      expect(bag.has(-1)).toBe(false);
+      expect(bag.has(bag.length + 1)).toBe(false);
+    });
+
+    it('should be true for a populated index holding a falsy value', () => {
+      const bag = new Bag<number>();
+      bag.set(0, some(0));
+      expect(bag.has(0)).toBe(true);
+    });
+
+    it('should be false after unsetting the only entry with undefined', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 42);
+      expect(bag.has(0)).toBe(true);
+      bag.set(0, undefined);
+      expect(bag.has(0)).toBe(false);
+    });
+
+    it('should be false after unsetting a lower index with undefined', () => {
+      const bag = new Bag<number>();
+      bag.set(2, 1);
+      bag.set(5, 2);
+      bag.set(2, undefined);
+      expect(bag.has(2)).toBe(false);
+      expect(bag.has(5)).toBe(true);
+    });
+
+    it('should be false after setting an index to none', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 42);
+      bag.set(0, none());
+      expect(bag.has(0)).toBe(false);
+    });
+
+    it('should be false after unsetting the furthest index', () => {
+      const bag = new Bag<number>();
+      bag.set(2, 42);
+      bag.set(2, undefined);
+      expect(bag.has(2)).toBe(false);
+    });
+
+    it('should be true again after an unset index is set again', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(0, undefined);
+      expect(bag.has(0)).toBe(false);
+      bag.set(0, 2);
+      expect(bag.has(0)).toBe(true);
+    });
+  });
+
+  describe('count', () => {
+    it('should only decrease once when unsetting twice', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(0, undefined);
+      bag.set(0, undefined);
+      expect(bag.count).toEqual(0);
+    });
+
+    it('should increase when an unset index is set again', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(0, undefined);
+      bag.set(0, 2);
+      expect(bag.count).toEqual(1);
+    });
+
+    it('should not change when setting none on an empty index', () => {
+      const bag = new Bag<number>();
+      bag.set(0, none());
+      expect(bag.count).toEqual(0);
+    });
+
+    it('should count a populated index holding a falsy value', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 0);
+      expect(bag.count).toEqual(1);
+    });
+
+    it('should track repeated set and unset of the same index', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      expect(bag.count).toEqual(1);
+      bag.set(0, undefined);
+      expect(bag.count).toEqual(0);
+      bag.set(0, 1);
+      expect(bag.count).toEqual(1);
+      bag.set(0, undefined);
+      expect(bag.count).toEqual(0);
+    });
+  });
+
+  describe('removing the last populated index', () => {
+    type Elem = { id: number };
+    const makeBag = (size: number) => {
+      const bag = new Bag<Elem>();
+      const elems = Array.from({ length: size }, (_, id) => {
+        const elem = { id };
+        bag.add(elem);
+        return elem;
+      });
+      return { bag, elems };
+    };
+
+    it('should remove the only element with remove', () => {
+      const { bag, elems } = makeBag(1);
+      expect(bag.remove(elems[0])).toEqual(some(elems[0]));
+      expect(bag.count).toEqual(0);
+      expect(bag.has(0)).toBe(false);
+      expect(bag.contains(elems[0])).toBe(false);
+    });
+
+    it('should remove the only element with removeAt', () => {
+      const { bag, elems } = makeBag(1);
+      expect(bag.removeAt(0)).toEqual(some(elems[0]));
+      expect(bag.count).toEqual(0);
+      expect(bag.has(0)).toBe(false);
+      expect(bag.contains(elems[0])).toBe(false);
+    });
+
+    it('should remove the last of several elements with remove', () => {
+      const { bag, elems } = makeBag(3);
+      expect(bag.remove(elems[2])).toEqual(some(elems[2]));
+      expect(bag.count).toEqual(2);
+      expect(bag.has(2)).toBe(false);
+      expect(bag.contains(elems[2])).toBe(false);
+    });
+
+    it('should remove the last of several elements with removeAt', () => {
+      const { bag, elems } = makeBag(3);
+      expect(bag.removeAt(2)).toEqual(some(elems[2]));
+      expect(bag.count).toEqual(2);
+      expect(bag.has(2)).toBe(false);
+      expect(bag.contains(elems[2])).toBe(false);
+    });
+
+    it('should move the last element into a removed earlier slot', () => {
+      const { bag, elems } = makeBag(3);
+      expect(bag.removeAt(0)).toEqual(some(elems[0]));
+      expect(bag.count).toEqual(2);
+      expect(bag.has(0)).toBe(true);
+      expect(bag.get(0)).toEqual(some(elems[2]));
+    });
+
+    it('should clear the slot when the last index is stale', () => {
+      const { bag, elems } = makeBag(3);
+      bag.remove(elems[2]);
+      bag.remove(elems[0]);
+      expect(bag.count).toEqual(1);
+      expect(bag.has(0)).toBe(false);
+      expect(bag.contains(elems[1])).toBe(true);
+    });
   });
 });

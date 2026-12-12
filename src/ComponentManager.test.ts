@@ -65,6 +65,29 @@ describe('ComponentManager', () => {
     });
   });
 
+  it('should report a removed component as absent', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const foo = new Foo();
+      const entity = rig.ecs.createEntity();
+      rig.ecs.componentManager.addComponent(entity, foo);
+      expect(
+        rig.ecs.componentManager.hasComponentOfTypeId(entity, foo.type),
+      ).toBe(true);
+      expect(
+        rig.ecs.componentManager.hasComponentByIdOfTypeId(entity.id, foo.type),
+      ).toBe(true);
+      rig.ecs.componentManager.removeComponent(foo);
+      expect(
+        rig.ecs.componentManager.hasComponentOfTypeId(entity, foo.type),
+      ).toBe(false);
+      expect(
+        rig.ecs.componentManager.hasComponentByIdOfTypeId(entity.id, foo.type),
+      ).toBe(false);
+    });
+  });
+
   it('should delete components when entity is deleted', () => {
     ecsRig((rig) => {
       const Foo = rig.makeComponentType();

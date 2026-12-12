@@ -265,17 +265,14 @@ export class Bag<T> {
       }
     }
 
-    if (!this._data[index] && value) this._count += 1;
-    if (this._data[index] && !value) this._count -= 1;
+    const wrapped = isOptional(value) ? value : optional(value);
+    const wasSome = isSome(this._data[index]);
+    const willBeSome = isSome(wrapped);
+    if (!wasSome && willBeSome) this._count += 1;
+    if (wasSome && !willBeSome) this._count -= 1;
     if (index > this._last) this._last = index;
-    if (isOptional(value)) {
-      this._data[index] = value;
-      return value;
-    } else {
-      const wrapped = optional(value);
-      this._data[index] = wrapped;
-      return wrapped;
-    }
+    this._data[index] = wrapped;
+    return wrapped;
   }
 
   /**
@@ -335,7 +332,7 @@ export class Bag<T> {
    */
   has(id: number): boolean {
     if (id < 0 || id > this._length) return false;
-    return !!this._data[id];
+    return isSome(this._data[id]);
   }
 
   /**
@@ -392,8 +389,10 @@ export class Bag<T> {
   removeAt(index: number): Optional<T> {
     if (index < this._data.length && index >= 0) {
       const item = this._data[index];
+      const lastIndex = this._last;
       const last = this.removeLast();
-      this.set(index, last);
+      // IF we removed the last slot itself THEN there is nothing to move back
+      if (index !== lastIndex) this.set(index, last);
       if (this._length < 0) {
         this._length = 0;
       }
@@ -409,14 +408,12 @@ export class Bag<T> {
    */
   removeLast(): Optional<T> {
     const item = this._data[this._last];
+    // `set` keeps `count` in sync, so do not adjust it here
     this.set(this._last, none());
     if (this._length < 0) {
       this._length = 0;
     } else {
       this._length--;
-    }
-    if (isSome(item)) {
-      this._count--;
     }
     this._invalidated = true;
     return item;
