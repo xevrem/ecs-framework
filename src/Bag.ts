@@ -27,26 +27,25 @@ export class Bag<T> {
   }
 
   /**
-   * iterator symbol for Bags
+   * iterator symbol for Bags. yields the value of every populated (`Some`)
+   * slot once, in ascending index order, skipping empty slots.
    */
-  [Symbol.iterator]() {
-    let i = 0;
-    const next = (): { value: T; done: boolean } => {
-      const value = this._data[i++];
-      return value._some
-        ? {
-            value: value.value,
-            done: i >= this._length,
-          }
-        : next();
-    };
-    return {
-      next,
-    };
+  *[Symbol.iterator](): IterableIterator<T> {
+    // read `this._data` fresh on each step, as `grow` replaces the array
+    for (let i = 0; i < this._data.length; i++) {
+      const item = this._data[i];
+      if (isSome(item)) {
+        yield item.value;
+      }
+    }
   }
 
-  iter() {
-    return this[Symbol.iterator];
+  /**
+   * an iterator over the values of every populated slot of this bag
+   * @returns the same iterator as `[Symbol.iterator]()`
+   */
+  iter(): IterableIterator<T> {
+    return this[Symbol.iterator]();
   }
 
   /**
@@ -352,13 +351,23 @@ export class Bag<T> {
   }
 
   /**
-   * check if an element exists within the bag via strict equals
+   * check if an element exists within the bag via strict equals (`===`) on
+   * the stored value
    * @param element the element to check
-   * @param fromIndex the optional starting index
+   * @param fromIndex the optional starting index. as with
+   * `Array.prototype.includes`, a fractional value is truncated, `NaN` is
+   * treated as 0, and a negative value counts from the end of the data array
+   * (its `capacity`, not the last populated index) and is clamped to 0
    * @returns `true` if found, `false` if not
    */
   includes(element: T, fromIndex = 0): boolean {
-    return this._data.includes(some(element), fromIndex);
+    const n = Math.trunc(fromIndex) || 0;
+    const start = n < 0 ? Math.max(this._data.length + n, 0) : n;
+    for (let i = start; i < this._data.length; i++) {
+      const item = this._data[i];
+      if (isSome(item) && item.value === element) return true;
+    }
+    return false;
   }
 
   /**
