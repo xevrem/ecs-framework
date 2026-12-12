@@ -427,4 +427,201 @@ describe('Bag', () => {
       expect(bag.contains(elems[1])).toBe(true);
     });
   });
+
+  describe('iterator', () => {
+    it('should visit every element, including the last', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      bag.add(3);
+      expect([...bag]).toEqual([1, 2, 3]);
+    });
+
+    it('should visit a single element bag', () => {
+      const bag = new Bag<number>();
+      bag.add(7);
+      expect([...bag]).toEqual([7]);
+    });
+
+    it('should not throw on an empty bag', () => {
+      const bag = new Bag<number>();
+      expect(() => [...bag]).not.toThrow();
+      expect([...bag]).toEqual([]);
+    });
+
+    it('should skip never-set slots', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(2, 3);
+      expect([...bag]).toEqual([1, 3]);
+    });
+
+    it('should skip cleared slots', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(0, undefined);
+      expect([...bag]).toEqual([2]);
+    });
+
+    it('should yield falsy values held by Some slots', () => {
+      const bag = new Bag<number | string | boolean>();
+      bag.add(0);
+      bag.add('');
+      bag.add(false);
+      expect([...bag]).toEqual([0, '', false]);
+    });
+
+    it('should see the same values with for...of as with spread', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      bag.add(3);
+      const seen: number[] = [];
+      for (const value of bag) {
+        seen.push(value);
+      }
+      expect(seen).toEqual([...bag]);
+    });
+
+    it('should visit an element appended once during iteration', () => {
+      const bag = new Bag<number>(2);
+      bag.add(1);
+      bag.add(2);
+      const seen: number[] = [];
+      let appended = false;
+      for (const value of bag) {
+        seen.push(value);
+        if (!appended) {
+          appended = true;
+          bag.add(99);
+        }
+      }
+      expect(seen).toEqual([1, 2, 99]);
+      expect(bag.capacity).toBeGreaterThan(2);
+    });
+  });
+
+  describe('iter', () => {
+    it('should return an iterator', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      expect(bag.iter().next()).toEqual({ value: 1, done: false });
+    });
+
+    it('should produce the same values as the bag itself', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      bag.add(3);
+      expect([...bag.iter()]).toEqual([...bag]);
+    });
+
+    it('should finish at once on an empty bag', () => {
+      expect(new Bag<number>().iter().next().done).toBe(true);
+    });
+  });
+
+  describe('includes', () => {
+    it('should find an added number', () => {
+      const bag = new Bag<number>();
+      bag.add(5);
+      expect(bag.includes(5)).toBe(true);
+    });
+
+    it('should find the same object reference', () => {
+      const bag = new Bag<{ id: number }>();
+      const elem = { id: 1 };
+      bag.add(elem);
+      expect(bag.includes(elem)).toBe(true);
+    });
+
+    it('should find a falsy value', () => {
+      const bag = new Bag<number>();
+      bag.add(0);
+      expect(bag.includes(0)).toBe(true);
+    });
+
+    it('should find an element stored with set', () => {
+      const bag = new Bag<string>();
+      bag.set(3, 'x');
+      expect(bag.includes('x')).toBe(true);
+    });
+
+    it('should find an element with a fromIndex at or before its slot', () => {
+      const bag = new Bag<string>();
+      bag.set(3, 'x');
+      expect(bag.includes('x', 0)).toBe(true);
+      expect(bag.includes('x', 3)).toBe(true);
+    });
+
+    it('should find an element with a negative fromIndex that reaches its slot', () => {
+      const bag = new Bag<string>();
+      bag.set(3, 'x');
+      expect(bag.includes('x', -bag.capacity)).toBe(true);
+      expect(bag.includes('x', -(bag.capacity - 3))).toBe(true);
+    });
+
+    it('should truncate a fractional fromIndex', () => {
+      const bag = new Bag<number>();
+      bag.set(2, 5);
+      expect(bag.includes(5, 1.5)).toBe(true);
+    });
+
+    it('should treat a NaN fromIndex as 0', () => {
+      const bag = new Bag<number>();
+      bag.set(2, 5);
+      expect(bag.includes(5, Number.NaN)).toBe(true);
+    });
+
+    it('should not match undefined against empty slots', () => {
+      const bag = new Bag<number | undefined>();
+      bag.set(2, 1);
+      expect(bag.includes(undefined)).toBe(false);
+    });
+
+    it('should not find anything in an empty bag', () => {
+      expect(new Bag<number>().includes(1)).toBe(false);
+    });
+
+    it('should not find an absent value', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      expect(bag.includes(2)).toBe(false);
+    });
+
+    it('should not find an equal but different object', () => {
+      const bag = new Bag<{ id: number }>();
+      bag.add({ id: 1 });
+      expect(bag.includes({ id: 1 })).toBe(false);
+    });
+
+    it('should not find a cleared slot', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(0, undefined);
+      expect(bag.includes(1)).toBe(false);
+    });
+
+    it('should not find an element with a fromIndex after its slot', () => {
+      const bag = new Bag<string>();
+      bag.set(3, 'x');
+      expect(bag.includes('x', 4)).toBe(false);
+    });
+
+    it('should not find an element with a fromIndex past the capacity', () => {
+      const bag = new Bag<string>();
+      bag.set(3, 'x');
+      expect(bag.includes('x', bag.capacity)).toBe(false);
+      expect(bag.includes('x', bag.capacity + 10)).toBe(false);
+    });
+
+    it('should count a negative fromIndex from the end of the capacity', () => {
+      const bag = new Bag<string>();
+      bag.set(0, 'x');
+      // capacity is 16 by default, so -1 reads only the last data slot
+      expect(bag.includes('x', -1)).toBe(false);
+    });
+  });
 });

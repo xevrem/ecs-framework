@@ -28,6 +28,27 @@ describe('GroupManager', () => {
     });
   });
 
+  it('should keep one copy when the same entity is added twice', () => {
+    ecsRig((rig) => {
+      const entity = rig.ecs.createEntity();
+      rig.ecs.groupManager.addEntityToGroup('foo', entity);
+      rig.ecs.groupManager.addEntityToGroup('foo', entity);
+      expect(groupCount(rig.ecs.groupManager, 'foo')).toEqual(1);
+      const group = rig.ecs.groupManager.getGroup('foo');
+      expect(isSome(group) && group.value.includes(entity)).toBe(true);
+    });
+  });
+
+  it('should keep one copy when an entity is removed and added again', () => {
+    ecsRig((rig) => {
+      const entity = rig.ecs.createEntity();
+      rig.ecs.groupManager.addEntityToGroup('foo', entity);
+      rig.ecs.groupManager.deleteEntity(entity);
+      rig.ecs.groupManager.addEntityToGroup('foo', entity);
+      expect(groupCount(rig.ecs.groupManager, 'foo')).toEqual(1);
+    });
+  });
+
   it('should be able to delete entities', () => {
     ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
