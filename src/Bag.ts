@@ -16,10 +16,11 @@ export class Bag<T> {
   private _length = 0;
   /** the number of populated non-None elements */
   private _count = 0;
-  /** the position of the last element */
+  /**
+   * the index of the last `Some` slot, or -1 when the bag holds no value.
+   * every write keeps it exact
+   */
   private _last = -1;
-  /** whether the last index needs to be re-calculated */
-  private _invalidated = true;
 
   constructor(capacity = 16) {
     this._data = new Array<Optional<T>>(capacity);
@@ -83,14 +84,18 @@ export class Bag<T> {
     return this._data;
   }
 
+  /**
+   * the highest index below `start` that holds a `Some`, or -1. `start` is
+   * truncated and clamped to `0..capacity`
+   */
   lastIndex(start: number): number {
-    if (this._last !== -1 && !this._invalidated) return this._last;
-    for (let i = start; i--; ) {
-      if (isSome(this._data[i])) {
-        this._last = i;
-        this._invalidated = false;
-        return i;
-      }
+    const end = Math.min(
+      Math.max(Math.trunc(start) || 0, 0),
+      this._data.length,
+    );
+    if (end > this._last) return this._last;
+    for (let i = end; i--; ) {
+      if (isSome(this._data[i])) return i;
     }
     return -1;
   }
@@ -243,6 +248,7 @@ export class Bag<T> {
     if (index >= this._data.length) {
       this.grow(index * 2);
     }
+    let lastIndexBelow: number | undefined;
     // IF we are setting a valid value larger than the current index
     // THEN update our length
     if (index >= this._length && value) {
@@ -254,14 +260,8 @@ export class Bag<T> {
       !value
     ) {
       // THEN get the furthest index lower than ours
-      const last = this.lastIndex(index);
-      if (last === index) {
-        // throw an error if for whatever reason we get our index as the last
-        // even though we are "unset"-ing ourself
-        throw new Error('Last Index Invalid');
-      } else {
-        this._length = last + 1;
-      }
+      lastIndexBelow = this.lastIndex(index);
+      this._length = lastIndexBelow + 1;
     }
 
     const wrapped = isOptional(value) ? value : optional(value);
@@ -269,7 +269,12 @@ export class Bag<T> {
     const willBeSome = isSome(wrapped);
     if (!wasSome && willBeSome) this._count += 1;
     if (wasSome && !willBeSome) this._count -= 1;
-    if (index > this._last) this._last = index;
+    if (willBeSome && index > this._last) {
+      this._last = index;
+    } else if (!willBeSome && index === this._last) {
+      lastIndexBelow ??= this.lastIndex(index);
+      this._last = lastIndexBelow;
+    }
     this._data[index] = wrapped;
     return wrapped;
   }
@@ -290,7 +295,11 @@ export class Bag<T> {
     }
     this._length++;
     this._count += 1;
-    if (index > this._last) this._last = index;
+    if (isSome(this._data[index])) {
+      if (index > this._last) this._last = index;
+    } else if (index === this._last) {
+      this._last = this.lastIndex(index);
+    }
     return index;
   }
 
@@ -314,7 +323,6 @@ export class Bag<T> {
       // only set the item if it exists
       item && this.set(i, item);
     }
-    this._invalidated = true;
   }
 
   /**
@@ -324,6 +332,7 @@ export class Bag<T> {
     this._data = new Array(this._data.length);
     this._length = 0;
     this._count = 0;
+    this._last = -1;
   }
 
   /**
@@ -385,8 +394,6 @@ export class Bag<T> {
       // index = this._data.indexOf(some(element));
       index = this._data.findIndex((el) => isSome(el) && el.value === element);
     }
-    console.log('b:r::', index);
-    if (index === this._last) this._invalidated = true;
     return this.removeAt(index);
   }
 
@@ -401,7 +408,7 @@ export class Bag<T> {
       const lastIndex = this._last;
       const last = this.removeLast();
       // IF we removed the last slot itself THEN there is nothing to move back
-      if (index !== lastIndex) this.set(index, last);
+      if (index !== lastIndex && isSome(last)) this.set(index, last);
       if (this._length < 0) {
         this._length = 0;
       }
@@ -416,15 +423,14 @@ export class Bag<T> {
    * @returns the Optional element (Some if found or None if not)
    */
   removeLast(): Optional<T> {
-    const item = this._data[this._last];
-    // `set` keeps `count` in sync, so do not adjust it here
-    this.set(this._last, none());
-    if (this._length < 0) {
+    if (this._last < 0) {
       this._length = 0;
-    } else {
-      this._length--;
+      return none();
     }
-    this._invalidated = true;
+    const item = this._data[this._last];
+    // `set` keeps `count` and `_last` in sync, so do not adjust them here
+    this.set(this._last, none());
+    this._length = this._last + 1;
     return item;
   }
 

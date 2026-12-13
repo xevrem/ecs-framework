@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 import { isSome, none, some } from 'onsreo';
 import { Bag } from './Bag';
 
@@ -25,7 +25,17 @@ describe('Bag', () => {
     const bag = new Bag<number>();
     expect(bag.capacity).toEqual(bag.data.length);
     expect(bag.isEmpty).toEqual(bag.length === 0);
-    expect(bag.length).toEqual(bag.reduce((acc, d) => (d ? acc++ : acc), 0));
+    bag.add(1);
+    bag.add(2);
+    bag.add(3);
+    expect(bag.isEmpty).toBe(false);
+    const populatedCount = bag.reduce(
+      (acc, item) => (isSome(item) ? acc + 1 : acc),
+      0,
+    );
+    expect(populatedCount).toEqual(3);
+    expect(bag.count).toEqual(populatedCount);
+    expect(bag.length).toEqual(populatedCount);
   });
 
   it('return undefined values by default', () => {
@@ -115,6 +125,15 @@ describe('Bag', () => {
     expect(bag.length).toEqual(0);
     bag.set(2, some(42));
     expect(bag.length).toEqual(3);
+    bag.set(2, undefined);
+    expect(bag.length).toEqual(0);
+
+    const addedBag = new Bag<number>();
+    addedBag.add(1);
+    addedBag.add(2);
+    expect(addedBag.length).toEqual(2);
+    addedBag.removeLast();
+    expect(addedBag.length).toEqual(1);
   });
 
   it('should be able to add elements', () => {
@@ -418,13 +437,199 @@ describe('Bag', () => {
       expect(bag.get(0)).toEqual(some(elems[2]));
     });
 
-    it('should clear the slot when the last index is stale', () => {
+    it('should move the remaining element into slot 0 after removing the last element', () => {
       const { bag, elems } = makeBag(3);
       bag.remove(elems[2]);
       bag.remove(elems[0]);
       expect(bag.count).toEqual(1);
-      expect(bag.has(0)).toBe(false);
+      expect(bag.has(0)).toBe(true);
+      expect(bag.get(0)).toEqual(some(elems[1]));
+      expect(bag.has(1)).toBe(false);
       expect(bag.contains(elems[1])).toBe(true);
+    });
+  });
+
+  describe('last index', () => {
+    const expectLastIndexConsistent = (bag: Bag<number>) => {
+      const populated = bag.populated();
+      const expected =
+        populated.length > 0 ? populated[populated.length - 1] : -1;
+      expect(bag.lastIndex(bag.capacity)).toEqual(expected);
+    };
+
+    it('should not throw when unsetting the furthest slot after a lastIndex call', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(2, 3);
+      bag.lastIndex(3);
+      expect(() => bag.set(2, undefined)).not.toThrow();
+      expect(bag.length).toEqual(2);
+      expectLastIndexConsistent(bag);
+    });
+
+    it('should respect start after the last index is cached', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(2, 3);
+      bag.lastIndex(3);
+      expect(bag.lastIndex(2)).toEqual(1);
+    });
+
+    it('should not raise the last index when unsetting a never-set slot', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.lastIndex(bag.capacity);
+      bag.set(5, undefined);
+      expect(bag.lastIndex(bag.capacity)).toEqual(0);
+    });
+
+    it('should leave length and count at 1 after two removeLast calls on three elements', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      bag.add(3);
+      bag.removeLast();
+      bag.removeLast();
+      expect(bag.length).toEqual(1);
+      expect(bag.count).toEqual(1);
+      expectLastIndexConsistent(bag);
+    });
+
+    it('should end empty after removeLast on a bag with holes', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(2, 3);
+      bag.removeLast();
+      bag.removeLast();
+      bag.removeLast();
+      expect(bag.length).toEqual(0);
+      expect(bag.count).toEqual(0);
+      expect(bag.isEmpty).toBe(true);
+    });
+
+    it('should return none and keep length 0 for removeLast on an empty bag', () => {
+      const bag = new Bag<number>();
+      expect(bag.removeLast()).toEqual(none());
+      expect(bag.length).toEqual(0);
+      expect(bag.count).toEqual(0);
+    });
+
+    it('should remove the new value after clear', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      bag.clear();
+      bag.add(9);
+      expect(bag.removeLast()).toEqual(some(9));
+      expect(bag.count).toEqual(0);
+      expectLastIndexConsistent(bag);
+    });
+
+    it('should not write to the console on remove', () => {
+      const logSpy = rs.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        const bag = new Bag<number>();
+        bag.add(1);
+        bag.remove(1);
+        expect(logSpy).not.toHaveBeenCalled();
+      } finally {
+        logSpy.mockRestore();
+      }
+    });
+
+    it('should stay consistent after add and set with values and unsets', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      expectLastIndexConsistent(bag);
+      bag.add(2);
+      bag.add(3);
+      expectLastIndexConsistent(bag);
+      bag.set(1, undefined);
+      expectLastIndexConsistent(bag);
+      bag.set(5, 6);
+      expectLastIndexConsistent(bag);
+      bag.set(5, none());
+      expectLastIndexConsistent(bag);
+      bag.set(2, undefined);
+      expectLastIndexConsistent(bag);
+    });
+
+    it('should stay consistent after add of none', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(none());
+      expectLastIndexConsistent(bag);
+    });
+
+    it('should stay consistent after add of none over the last populated slot', () => {
+      const bag = new Bag<number>();
+      bag.set(3, 0);
+      bag.add(1);
+      bag.add(2);
+      bag.add(3);
+      bag.add(none());
+      expectLastIndexConsistent(bag);
+      expect(bag.last).toEqual(some(3));
+    });
+
+    it('should stay consistent after removeAt of an early slot', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      bag.add(3);
+      bag.removeAt(0);
+      expectLastIndexConsistent(bag);
+    });
+
+    it('should stay consistent after removing the last element', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      bag.add(3);
+      bag.remove(3);
+      expectLastIndexConsistent(bag);
+    });
+
+    it('should return -1 for a negative, NaN, or zero start without hanging', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      expect(bag.lastIndex(-1)).toEqual(-1);
+      expect(bag.lastIndex(Number.NaN)).toEqual(-1);
+      expect(bag.lastIndex(0)).toEqual(-1);
+      expect(new Bag<number>().lastIndex(-1)).toEqual(-1);
+    });
+
+    it('should return the last populated index for a start past capacity', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(3, 2);
+      expect(bag.lastIndex(bag.capacity + 10)).toEqual(3);
+    });
+
+    it('should return the highest populated index below start', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(3, 2);
+      expect(bag.lastIndex(3)).toEqual(0);
+      expect(bag.lastIndex(4)).toEqual(3);
+    });
+
+    it('should truncate a fractional start', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(2, 3);
+      expect(bag.lastIndex(2.5)).toEqual(1);
+    });
+
+    it('should leave an empty bag unchanged for removeAt', () => {
+      const bag = new Bag<number>();
+      bag.removeAt(3);
+      expect(bag.length).toEqual(0);
+      expect(bag.isEmpty).toBe(true);
+      expectLastIndexConsistent(bag);
     });
   });
 
