@@ -71,3 +71,6 @@ package-lock.json
 # ts build related
 /dist
 /src/**/*.test.js
+
+# agent stuff
+.agent-shell
