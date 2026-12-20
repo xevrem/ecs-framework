@@ -1,4 +1,14 @@
-import { is_none, is_some, type Option, type Result } from 'onsreo';
+import {
+  err,
+  isOptional,
+  isSome,
+  none,
+  type Optional,
+  ok,
+  optional,
+  type Result,
+  some,
+} from 'onsreo';
 import { Bag } from './Bag';
 import type { Component } from './Component';
 import type { EcsInstance } from './EcsInstance';
@@ -30,7 +40,7 @@ export class EntityBuilder {
   ][] = [];
   groupCallbacks: StringBuilderFunction[] = [];
   groups: string[] = [];
-  initCallback: Option<DataBuilderFunction> = null;
+  initCallback: Optional<DataBuilderFunction> = none();
   tags: string[] = [];
   tagCallbacks: StringBuilderFunction[] = [];
   workingData: Map<PropertyKey, unknown> = new Map();
@@ -55,24 +65,32 @@ export class EntityBuilder {
    *         or `Err<Error>` on failure
    */
   build(): Result<Entity, EntityBuildError> {
-    this.entity = this.ecs.createEntity();
+    let created = false;
     try {
+      this.entity = this.ecs.createEntity();
+      created = true;
       // run init if specified
-      is_some(this.initCallback) && this.initCallback(this);
+      if (isSome(this.initCallback)) {
+        this.initCallback.value(this);
+      }
 
       for (let i = 0; i < this.component_def_callbacks.length; i++) {
         const [callback, auto] = this.component_def_callbacks[i];
         const component = callback(this);
-        if (is_some(component)) {
+        if (isOptional(component)) {
+          if (isSome(component)) {
+            const value = component.value;
+            this.component_def.set(value.type, [value, auto]);
+          }
+        } else {
           this.component_def.set(component.type, [component, auto]);
-          // this.ecs.addComponent(this.entity, component, autoUpdate);
         }
       }
       // we do standard adds after callbacks because callbacks can add inside them
       for (let i = 0; i < this.component_def.length; i++) {
         const maybe_comp_def = this.component_def.get(i);
-        if (is_some(maybe_comp_def)) {
-          const [component, auto] = maybe_comp_def;
+        if (isSome(maybe_comp_def)) {
+          const [component, auto] = maybe_comp_def.value;
           this.ecs.addComponent(this.entity, component, auto);
         }
       }
@@ -94,11 +112,13 @@ export class EntityBuilder {
           this.entity,
         );
       }
-      return this.entity;
+      return ok(this.entity);
     } catch (cause) {
       console.error('ENTITY BUILDER ERROR:', { cause });
-      this.ecs.abort(this.entity);
-      return new EntityBuildError('ENTITY BUILDER ERROR:', { cause });
+      if (created) {
+        this.ecs.abort(this.entity);
+      }
+      return err(new EntityBuildError('ENTITY BUILDER ERROR:', { cause }));
     }
   }
   /**
@@ -113,13 +133,13 @@ export class EntityBuilder {
   }
   /**
    * optionally add a component to entity
-   * @param maybe is either `Some<Component>` or `None`
+   * @param maybe an `Optional<Component>` to add when present
    * @return this `EntityBuilder`
    * @param auto - whether to enable auto-update for this component [default: false]
    */
-  addMaybe(maybe: Option<Component>, auto: boolean = false): EntityBuilder {
-    if (is_some(maybe)) {
-      this.component_def.set(maybe.type, [maybe, auto]);
+  addMaybe(maybe: Optional<Component>, auto: boolean = false): EntityBuilder {
+    if (isSome(maybe)) {
+      this.component_def.set(maybe.value.type, [maybe.value, auto]);
     }
     return this;
   }
@@ -169,15 +189,16 @@ export class EntityBuilder {
   /**
    * get the data stored at the given `key`
    * @param key the location of the data
-   * @return the data specified
+   * @return a `Result` containing the data or an `EntityBuildError`
    */
-  getData<T>(key: PropertyKey): T {
-    const data = this.workingData.get(key);
-    if (is_none(data))
-      throw new EntityBuildError(
-        `builder data '${key as string}' is '${typeof data}'`,
-      );
-    return data as T;
+  getData<T>(key: PropertyKey): Result<T, EntityBuildError> {
+    const data = optional(this.workingData.get(key));
+    if (isSome(data)) {
+      return ok(data.value as T);
+    }
+    return err(
+      new EntityBuildError(`builder data '${String(key)}' is '${typeof data}'`),
+    );
   }
   /**
    * get the entity
@@ -190,23 +211,26 @@ export class EntityBuilder {
   /**
    * get any prior added component
    * @param component the component type desired
-   * @return an instance of that component
+   * @return a `Result` containing the component or an `EntityBuildError`
    */
-  get<C extends typeof Component>(component: C): InstanceType<C> {
+  get<C extends typeof Component>(
+    component: C,
+  ): Result<InstanceType<C>, EntityBuildError> {
     const maybe_def = this.component_def.get<[InstanceType<C>, boolean]>(
       component.type,
     );
-    if (is_none(maybe_def))
-      throw new EntityBuildError(
-        `builder component ${component.name} is undefined`,
-      );
-    return maybe_def[0];
+    if (isSome(maybe_def)) {
+      return ok(maybe_def.value[0]);
+    }
+    return err(
+      new EntityBuildError(`builder component ${component.name} is undefined`),
+    );
   }
   /**
    *
    */
   init(callback: DataBuilderFunction): EntityBuilder {
-    this.initCallback = callback;
+    this.initCallback = some(callback);
     return this;
   }
 
@@ -254,7 +278,7 @@ export declare type ComponentBuilderFunction = (
 ) => Component;
 export declare type ComponentMaybeBuilderFunction = (
   builder: EntityBuilder,
-) => Option<Component>;
+) => Optional<Component>;
 export declare type StringBuilderFunction = (builder: EntityBuilder) => string;
 export declare type DataBuilderFunction = (
   builder: EntityBuilder,
