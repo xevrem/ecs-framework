@@ -195,6 +195,34 @@ describe('EntityBuilder', () => {
     }
   });
 
+  it('returns err without aborting a stale entity when creation fails', () => {
+    const cause = new Error('create failed');
+    const existingEntity = ecs.createEntity();
+    const builder = ecs.create();
+    builder.entity = existingEntity;
+    const createSpy = rs.spyOn(ecs, 'createEntity').mockImplementation(() => {
+      throw cause;
+    });
+    const abortSpy = rs.spyOn(ecs, 'abort').mockImplementation(() => {});
+    const errorSpy = rs.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const result = builder.build();
+
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) {
+        expect(result.value).toBeInstanceOf(EntityBuildError);
+        expect(result.value.cause).toBe(cause);
+      }
+      expect(abortSpy).not.toHaveBeenCalled();
+      expect(ecs.entityManager.entities.has(existingEntity.id)).toBe(true);
+    } finally {
+      createSpy.mockRestore();
+      abortSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
+  });
+
   it('returns err and aborts when component addition throws', () => {
     const cause = new Error('add failed');
     const addSpy = rs.spyOn(ecs, 'addComponent').mockImplementation(() => {
