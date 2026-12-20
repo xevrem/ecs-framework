@@ -192,12 +192,15 @@ export class EntityBuilder {
    * @return a `Result` containing the data or an `EntityBuildError`
    */
   getData<T>(key: PropertyKey): Result<T, EntityBuildError> {
-    const data = optional(this.workingData.get(key));
+    const rawValue = this.workingData.get(key);
+    const data = optional(rawValue);
     if (isSome(data)) {
       return ok(data.value as T);
     }
     return err(
-      new EntityBuildError(`builder data '${String(key)}' is '${typeof data}'`),
+      new EntityBuildError(
+        `builder data '${String(key)}' is '${typeof rawValue}'`,
+      ),
     );
   }
   /**
