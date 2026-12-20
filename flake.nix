@@ -11,7 +11,9 @@
         pkgs.mkShell {
           packages = with pkgs; [
             biome
+            bun
             gh
+            jq
             nodejs_24
             pnpm
             prettier
@@ -20,6 +22,7 @@
             typescript-language-server
             vscode-langservers-extracted
             yaml-language-server
+            yq
           ];
         };
     };
