@@ -1,3 +1,5 @@
+import { Optionalish } from 'onsreo';
+
 export declare type AnySystemType<Props extends object = object> =
   typeof EntitySystem<Props>;
 
@@ -5,8 +7,8 @@ export declare type AnySystem<Props extends object = object> =
   EntitySystem<Props>;
 
 export declare type SystemRegistrationArgs<Props = object> = {
-  reactive?: Option<boolean>;
-  priority?: Option<number>;
+  reactive?: Optionalish<boolean>;
+  priority?: Optionalish<number>;
 } & {
   [Key in keyof Props]: Props[Key];
 };
