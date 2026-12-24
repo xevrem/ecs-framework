@@ -1,4 +1,4 @@
-import type { Option } from 'onsreo';
+import type { Optionalish } from 'onsreo';
 import { Bag } from './Bag';
 import type { EcsInstance } from './EcsInstance';
 import type { Entity } from './Entity';
@@ -42,8 +42,8 @@ export type AnySystem<
 > = ES;
 
 export type SystemRegistrationArgs<Props = object> = {
-  reactive?: Option<boolean>;
-  priority?: Option<number>;
+  reactive?: Optionalish<boolean>;
+  priority?: Optionalish<number>;
 } & {
   [Key in keyof Props]: Props[Key];
 };

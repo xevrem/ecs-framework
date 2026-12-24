@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@rstest/core';
+import { none, some } from 'onsreo';
 import ecsRig from './EcsRig';
 import { TagManager } from './TagManager';
-import { none, some } from 'onsreo';
 
 describe('TagManager', () => {
   it('should instantiate without crashing', () => {

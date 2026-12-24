@@ -1,11 +1,10 @@
-import { None, Option, Some } from 'onsreo';
+import { None, Optional, Optionalish, Some } from 'onsreo';
 import { Component } from '../Component';
 import { Entity } from '../Entity';
 import {
   ComponentOptionTypes,
   ComponentTypes,
   ConstructorType,
-  InstanceOf,
 } from '../types';
 
 export declare type ComponentTuple = [...ComponentTypes];
@@ -18,29 +17,25 @@ export declare type OrderedComponentTuple<T extends ComponentTuple> = {
 export declare type OrderedComponentOptionTuple<
   T extends ComponentOptionTuple,
 > = {
-  [P in keyof T]: T[P] extends Option<infer O>
+  [P in keyof T]: T[P] extends Optionalish<infer O>
     ? ConstructorType<O> extends never
       ? never
-      : Option<ConstructorType<O>>
+      : Optional<ConstructorType<O>>
     : T[P];
 };
 
 export declare type OrderedComponentSomeTuple<T extends ComponentOptionTuple> =
   {
-    [P in keyof T]: T[P] extends Option<infer O>
+    [P in keyof T]: T[P] extends Optionalish<infer O>
       ? ConstructorType<O> extends never
         ? never
         : Some<ConstructorType<O>>
-      : ConstructorType<T[P]> extends never
-        ? never
-        : Option<ConstructorType<T[P]>>;
+      : T[P];
   };
 
 export declare type OrderedComponentNoneTuple<T extends ComponentOptionTuple> =
   {
-    [P in keyof T]: T[P] extends Option<unknown>
-      ? None
-      : InstanceOf<Option<T[P]>>;
+    [P in keyof T]: T[P] extends Optionalish<unknown> ? None : T[P];
   };
 
 export declare type JoinedResult<

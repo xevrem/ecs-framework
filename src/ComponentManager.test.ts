@@ -1,9 +1,9 @@
 import { describe, expect, it } from '@rstest/core';
+import { none, some } from 'onsreo';
 import { Component } from './Component';
 import { ComponentManager } from './ComponentManager';
 import { EcsInstance } from './EcsInstance';
 import ecsRig from './EcsRig';
-import { none, some } from 'onsreo';
 
 describe('ComponentManager', () => {
   it('should initialize without crashing', () => {
@@ -59,9 +59,9 @@ describe('ComponentManager', () => {
       rig.ecs.componentManager.addComponent(entity, foo);
       expect(rig.ecs.componentManager.getComponent(entity, Foo)).toBeDefined();
       rig.ecs.componentManager.removeComponent(foo);
-      expect(
-        rig.ecs.componentManager.getComponent(entity, Foo),
-      ).toEqual(none());
+      expect(rig.ecs.componentManager.getComponent(entity, Foo)).toEqual(
+        none(),
+      );
     });
   });
 
@@ -97,9 +97,9 @@ describe('ComponentManager', () => {
       rig.ecs.componentManager.addComponent(entity, foo);
       expect(rig.ecs.componentManager.getComponent(entity, Foo)).toBeDefined();
       rig.ecs.componentManager.deleteEntity(entity);
-      expect(
-        rig.ecs.componentManager.getComponent(entity, Foo),
-      ).toEqual(none());
+      expect(rig.ecs.componentManager.getComponent(entity, Foo)).toEqual(
+        none(),
+      );
     });
   });
 
@@ -128,7 +128,7 @@ describe('ComponentManager', () => {
       expect(rig.ecs.tagManager.getEntityByTag('tag')).toEqual(some(entity));
       expect(
         rig.ecs.componentManager.hasComponentByTagOfTypeId('tag', foo.type),
-      ).toBeTruthy()
+      ).toBeTruthy();
     });
   });
 
@@ -141,9 +141,9 @@ describe('ComponentManager', () => {
       rig.ecs.componentManager.addComponent(entity, foo);
       expect(rig.ecs.componentManager.getComponent(entity, Foo)).toBeDefined();
       rig.ecs.componentManager.cleanUp();
-      expect(
-        rig.ecs.componentManager.getComponent(entity, Foo),
-      ).toEqual(none());
+      expect(rig.ecs.componentManager.getComponent(entity, Foo)).toEqual(
+        none(),
+      );
     });
   });
 });

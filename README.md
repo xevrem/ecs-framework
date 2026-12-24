@@ -87,7 +87,7 @@ class FooSystem extends EntitySystem<any, Needed, Optional, Unwanted> {
     /*
      * `query.retrieve` returns a tuple of needed components
      * followed by optional components in the order they are
-     * defined i.e., `[Foo, Bar, Option<Baz>]`
+     * defined i.e., `[Foo, Bar, Optional<Baz>]`
      */
     const [foo, bar, maybeBaz] = query.retrieve();
 
@@ -159,7 +159,7 @@ ecs.withSystem(
       foo.myDataProp += 22;
       bar.data.subData = 'hihi';
 
-      // since `baz` is optional (i.e., of type `Option<Baz>`),
+      // since `baz` is optional (i.e., of type `Optional<Baz>`),
       // we need to test for its existance before we can safely work on it.
       if (is_some(baz)) {
         // `baz` exists and is of type `Baz` on this entity

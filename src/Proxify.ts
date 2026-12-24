@@ -1,4 +1,4 @@
-import type { Option } from 'onsreo';
+import type { Optionalish } from 'onsreo';
 import type { Component } from './Component';
 import type { EcsInstance } from './EcsInstance';
 
@@ -6,7 +6,7 @@ export function proxify<T extends object>(
   obj: T,
   ecs: EcsInstance,
   ignored: (keyof T)[] = [],
-  source: Option<T> = undefined,
+  source: Optionalish<T> = undefined,
 ) {
   const inner_source = source ? source : obj;
 
