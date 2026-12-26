@@ -27,7 +27,8 @@ TypeScript ECS (Entity Component System) library, published as `ecsf` (v2 beta).
 ## Source Control
 - Never commit automatically. Only commit when explicitly asked. The user will primarily perform commits themselves. You may recommend a commit.
 - No `Co-Authored-By` lines in commit messages.
-- Commit messages in history are short lowercase imperatives (e.g. "update evjkit", "builder should throw error").
+- Commit messages should follow conventional commit format. 
+- Historical commit messages are short lowercase imperatives (e.g. "update evjkit", "builder should throw error").
 - The repo uses Jujutsu co-located with git, so prefer issuance of `jj` commands over `git` commands.
 
 ## Testing
@@ -43,7 +44,7 @@ TypeScript ECS (Entity Component System) library, published as `ecsf` (v2 beta).
 - use camelCase `onsreo` helpers (`isSome`, `isOk`).
 - For potentially undefined function or class arguments, when you would pass `T | undefined` or `T | null` or `T | undefined | null`, it is OK to use `Optionalish<T>`.
 - When returning a potentially `undefined` or `null` value, prefer returning `Optional<T>` using `some(value)`, `none()`, or `optional(value)` to create it (if it is not already in that form). 
-- formatting and linting is handled by biome.
+- formatting and linting are handled by biome.
 - prefer coding for performance: keep indirection minimal, fast loops, direct access for internal structures, avoid operations that would cause large memory copies.
 - prefer data oriented or functional designs over object oriented designs.
 - be mindful of references to prevent unintended mutations.
