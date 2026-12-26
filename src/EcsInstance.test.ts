@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
+import { isNone, isSome } from 'onsreo';
 import { EcsInstance } from './EcsInstance';
 import ecsRig from './EcsRig';
 
@@ -37,10 +38,12 @@ describe('EcsInstance', () => {
   it('should be able to delete an entity', () => {
     ecsRig((rig) => {
       const entity = rig.ecs.createEntity();
-      expect(rig.ecs.getEntity(entity.id)).toEqual(entity);
+      const before = rig.ecs.getEntity(entity.id);
+      expect(isSome(before)).toBe(true);
+      if (isSome(before)) expect(before.value).toEqual(entity);
       rig.ecs.deleteEntity(entity);
       rig.ecs.resolveEntities();
-      expect(rig.ecs.getEntity(entity.id)).not.toEqual(entity);
+      expect(isNone(rig.ecs.getEntity(entity.id))).toBe(true);
     });
   });
 
@@ -190,6 +193,47 @@ describe('EcsInstance', () => {
       [foo, bar] = rig.ecs.retrieveById(e2.id, [Foo, Bar]);
       expect(foo).toBeDefined();
       expect(bar).toBeDefined();
+    });
+  });
+
+  it('should do nothing when updateComponent targets a missing component', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      const entity = rig.ecs.createEntity();
+      expect(() => rig.ecs.updateComponent(entity, Foo)).not.toThrow();
+      rig.ecs.resolveEntities();
+      expect(rig.ecs.updating.count).toEqual(0);
+    });
+  });
+
+  it('should give functional systems an Entity, not a wrapper', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      const created: unknown[] = [];
+      const added: unknown[] = [];
+      const deleted: unknown[] = [];
+      rig.ecs.withCreateSystem([[Foo]], ({ query }) => {
+        created.push(...query.entities);
+      });
+      rig.ecs.withAddSystem([[Foo]], ({ query }) => {
+        added.push(...query.entities);
+      });
+      rig.ecs.withDeleteSystem([[Foo]], ({ query }) => {
+        deleted.push(...query.entities);
+      });
+      const entity = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity, new Foo());
+      rig.ecs.resolveEntities();
+      rig.ecs.scheduleSystems();
+      rig.ecs.runSystems();
+      expect(created).toEqual([entity]);
+      rig.ecs.resolve(entity);
+      rig.ecs.resolveEntities();
+      rig.ecs.runSystems();
+      expect(added).toEqual([entity]);
+      rig.ecs.deleteEntity(entity);
+      rig.ecs.resolveEntities();
+      expect(deleted).toEqual([entity]);
     });
   });
 });
