@@ -1,4 +1,4 @@
-import type { Optionalish } from 'onsreo';
+import { isSome, type Optionalish } from 'onsreo';
 import { Bag } from './Bag';
 import type { EcsInstance } from './EcsInstance';
 import type { Entity } from './Entity';
@@ -217,10 +217,10 @@ export class EntitySystem<
 
   removeEntityById(id: number): void {
     const entity = this._entities.get(id);
-    if (entity) {
+    if (isSome(entity)) {
       this._entities.set(id, undefined);
-      this.query.entity = entity;
-      this.removed?.(entity);
+      this.query.entity = entity.value;
+      this.removed?.(entity.value);
       this._dirty = true;
     }
   }
@@ -250,8 +250,8 @@ export class EntitySystem<
    */
   addEntityById(id: number): void {
     const entity = this._ecsInstance.getEntity(id);
-    if (!entity) return;
-    this.addEntity(entity);
+    if (!isSome(entity)) return;
+    this.addEntity(entity.value);
   }
 
   /**
@@ -280,8 +280,8 @@ export class EntitySystem<
    */
   addByUpdateById(id: number): void {
     const entity = this._ecsInstance.getEntity(id);
-    if (!entity) return;
-    this.addByUpdate(entity);
+    if (!isSome(entity)) return;
+    this.addByUpdate(entity.value);
   }
 
   /**
@@ -351,9 +351,9 @@ export class EntitySystem<
     // process up to the last inserted entity
     for (let i = this._entities.length; i--; ) {
       const entity = this._entities.get(i);
-      if (!entity) continue;
-      this._query.entity = entity;
-      this.process(entity, this._query, this._ecsInstance.delta);
+      if (!isSome(entity)) continue;
+      this._query.entity = entity.value;
+      this.process(entity.value, this._query, this._ecsInstance.delta);
     }
   }
 
@@ -376,7 +376,7 @@ export class EntitySystem<
 
   updateById(id: number, updates: Bag<SmartUpdate>): void {
     const entity = this.entities.get(id);
-    if (entity) this.updated?.(entity, updates);
+    if (isSome(entity)) this.updated?.(entity.value, updates);
   }
 
   update(entity: Entity): void {

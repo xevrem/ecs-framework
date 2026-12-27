@@ -1,11 +1,12 @@
 /*eslint no-empty-function: off*/
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
-import type { Bag } from './Bag';
+import { Bag } from './Bag';
 import { Component } from './Component';
 import ecsRig from './EcsRig';
 import type { Entity } from './Entity';
 import { EntitySystem, type EntitySystemArgs } from './EntitySystem';
 import type { Query } from './Query';
+import type { SmartUpdate } from './types';
 
 describe('EntitySystem', () => {
   class TestComp extends Component {
@@ -31,6 +32,7 @@ describe('EntitySystem', () => {
     }
     begin(): void {}
     end(): void {}
+    updated(_entity: Entity): void {}
     process(
       _entity: Entity,
       _query: Query<
@@ -192,6 +194,7 @@ describe('EntitySystem', () => {
       rig.ecs.scheduleSystems();
       rig.ecs.runSystems();
       expect(spy).toHaveBeenCalled();
+      expect(spy.mock.calls[0][0]).toEqual(entity);
     });
   });
 
@@ -208,6 +211,62 @@ describe('EntitySystem', () => {
       rig.ecs.runSystems();
       expect(spy).toHaveBeenCalled();
       expect(spy2).toHaveBeenCalled();
+    });
+  });
+
+  it('should do nothing in byId methods for an unknown id', () => {
+    ecsRig((rig) => {
+      const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
+      const removedSpy = rs.spyOn(system, 'removed');
+      const updatedSpy = rs.spyOn(system, 'updated');
+      const entity = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity, new TestComp());
+      rig.ecs.resolveEntities();
+      rig.ecs.deleteEntity(entity);
+      rig.ecs.resolveEntities();
+      system.removeEntityById(999);
+      system.addEntityById(999);
+      system.addByUpdateById(999);
+      system.updateById(999, new Bag<SmartUpdate>());
+      system.removeEntityById(entity.id);
+      system.addEntityById(entity.id);
+      system.addByUpdateById(entity.id);
+      system.updateById(entity.id, new Bag<SmartUpdate>());
+      expect(removedSpy).not.toHaveBeenCalled();
+      expect(updatedSpy).not.toHaveBeenCalled();
+      expect(system.entities.count).toEqual(0);
+    });
+  });
+
+  it('should not fire removed or deleted for an entity the system never had', () => {
+    ecsRig((rig) => {
+      const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
+      const removedSpy = rs.spyOn(system, 'removed');
+      const deletedSpy = rs.spyOn(system, 'deleted');
+      const entity = rig.ecs.createEntity();
+      rig.ecs.resolveEntities();
+      expect(system.entities.count).toEqual(0);
+      rig.ecs.deleteEntity(entity);
+      rig.ecs.resolveEntities();
+      expect(removedSpy).not.toHaveBeenCalled();
+      expect(deletedSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should skip empty slots when processing', () => {
+    ecsRig((rig) => {
+      const system = rig.ecs.systemManager.registerSystem(TestSystem, {});
+      const entity1 = rig.ecs.createEntity();
+      const entity2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity1, new TestComp());
+      rig.ecs.addComponent(entity2, new TestComp());
+      rig.ecs.resolveEntities();
+      system.removeEntity(entity1);
+      const spy = rs.spyOn(system, 'process');
+      rig.ecs.scheduleSystems();
+      rig.ecs.runSystems();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0][0]).toEqual(entity2);
     });
   });
 });

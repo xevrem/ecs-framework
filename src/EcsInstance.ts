@@ -399,7 +399,7 @@ export class EcsInstance {
       ignored[ignoredSystems[i]] = true;
     }
     const entity = this.getEntity(id);
-    entity && this._resolving.set(id, [entity, ignored]);
+    if (isSome(entity)) this._resolving.set(id, [entity.value, ignored]);
   }
 
   /**
@@ -412,7 +412,7 @@ export class EcsInstance {
     if (creating.count > 0) {
       for (let i = creating.length; i--; ) {
         const entity = creating.get(i);
-        entity && this.systemManager.initialResolve(entity);
+        if (isSome(entity)) this.systemManager.initialResolve(entity.value);
       }
     }
   }
@@ -427,7 +427,7 @@ export class EcsInstance {
     if (creating.count > 0) {
       for (let i = creating.length; i--; ) {
         const entity = creating.get(i);
-        entity && this.systemManager.initialCreate(entity);
+        if (isSome(entity)) this.systemManager.initialCreate(entity.value);
       }
     }
   }
@@ -453,12 +453,12 @@ export class EcsInstance {
     if (deleting.count > 0) {
       for (let i = deleting.length; i--; ) {
         const entity = deleting.get(i);
-        if (!entity) continue;
-        this.systemManager.deleteEntity(entity);
-        this.tagManager.deleteEntity(entity);
-        this.groupManager.deleteEntity(entity);
-        this.componentManager.deleteEntity(entity);
-        this.entityManager.deleteEntity(entity);
+        if (!isSome(entity)) continue;
+        this.systemManager.deleteEntity(entity.value);
+        this.tagManager.deleteEntity(entity.value);
+        this.groupManager.deleteEntity(entity.value);
+        this.componentManager.deleteEntity(entity.value);
+        this.entityManager.deleteEntity(entity.value);
       }
     }
 
@@ -478,7 +478,7 @@ export class EcsInstance {
     if (creating.count > 0) {
       for (let i = creating.length; i--; ) {
         const entity = creating.get(i);
-        entity && this.systemManager.createEntity(entity);
+        if (isSome(entity)) this.systemManager.createEntity(entity.value);
         // we do not want to update creating unil after creation is completed
         this._creating.set(i, undefined);
       }
@@ -511,16 +511,16 @@ export class EcsInstance {
     if (!this._updating.has(component.owner))
       this._updating.set(component.owner, new Bag<SmartUpdate>());
     const data = this._updating.get(component.owner);
-    if (data) {
-      const smartUpdate = data.get(component.type);
+    if (isSome(data)) {
+      const smartUpdate = data.value.get(component.type);
       let ignored: boolean[] = [];
-      if (smartUpdate) {
-        ignored = smartUpdate[1];
+      if (isSome(smartUpdate)) {
+        ignored = smartUpdate.value[1];
       }
       for (let i = ignoredSystems.length; i--; ) {
         ignored[ignoredSystems[i]] = true;
       }
-      data.set(component.type, [component, ignored]);
+      data.value.set(component.type, [component, ignored]);
     }
   }
 
@@ -537,8 +537,8 @@ export class EcsInstance {
     ignoredSystems: number[] = [],
   ) {
     const maybeComponent = this.getComponent(entity, componentType);
-    if (maybeComponent) {
-      this.update(maybeComponent, ignoredSystems);
+    if (isSome(maybeComponent)) {
+      this.update(maybeComponent.value, ignoredSystems);
     }
   }
 
