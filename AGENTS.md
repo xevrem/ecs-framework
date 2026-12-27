@@ -21,6 +21,7 @@ TypeScript ECS (Entity Component System) library, published as `ecsf` (v2 beta).
 - `EcsInstance` is the facade; it wires together the managers: `EntityManager`, `ComponentManager`, `SystemManager`, `TagManager`, `GroupManager`, plus `Scheduler`. Public API is re-exported from `src/index.ts`. New public modules must be added there.
 - Hand-written type declarations live in `src/types/*.d.ts` and are copied verbatim into `dist/` by the build, so keep them self-contained as `.d.ts` files.
 - Systems: class-based (`EntitySystem`, with `process` or `join`) and functional (`ecs.withSystem`, `withAddSystem`, etc., queried via `FuncQuery`). Reactive systems only run after `ecs.update(component)` or for components added with `auto = true` (Proxy-based, `Proxify.ts`).
+- Components are data containers. Every component class extends `Component` directly. Never extend another component class: component inheritance is an anti-pattern in an ECS. This also applies to tests and test helpers.
 - Lifecycle order is required (see README "game loop"): register components, then register systems, then `initializeSystems`, create entities, `initialResolve`, `loadSystems`, `initialCreate`, `scheduleSystems`. Each frame: `updateTime`, `resolveEntities`, `runSystems`.
 - Absent values and failures use `onsreo` types (`Optional`/`Optionalish`, `Result`; helpers like `isSome`, `isOk`, `isErr`). Entity creation via the builder returns a `Result`, so check it before using the entity.
 
