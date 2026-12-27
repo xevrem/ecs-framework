@@ -1,3 +1,4 @@
+import { isSome, none, type Optional as OptionalValue } from 'onsreo';
 import type { Bag } from './Bag';
 import type { Component } from './Component';
 import type { EcsInstance } from './EcsInstance';
@@ -61,20 +62,24 @@ export class Query<
   /**
    * a very useful component retrieval function
    * @param component - the component type to retrieve
-   * @returns the instance of that component, if any
+   * @returns `some(component)` if the current entity has it, otherwise `none()`
    */
-  get<T extends typeof Component>(component: T): InstanceType<T> {
-    return this._ecsInstance.getComponent(
+  get<T extends typeof Component>(
+    component: T,
+  ): OptionalValue<InstanceType<T>> {
+    const found = this._ecsInstance.componentManager.getComponent(
       this._entity,
       component,
-    ) as InstanceType<T>;
+    );
+    return isSome(found) ? found : none();
   }
 
   resolve(entities: Bag<Entity>): void {
     this._data = [];
     entityLoop: for (let e = entities.length; e--; ) {
-      const entity = entities.get(e);
-      if (!entity) continue;
+      const slot = entities.get(e);
+      if (!isSome(slot)) continue;
+      const entity = slot.value;
       for (let i = this._unwanted.length; i--; ) {
         if (this._ecsInstance.hasComponent(entity, this._unwanted[i]))
           continue entityLoop;
@@ -83,22 +88,22 @@ export class Query<
         [] as OrderedComponentTuple<Needed>;
       // for the following for-loops, order maters
       for (let i = 0; i < this._needed.length; i++) {
-        const component = this._ecsInstance.getComponent(
+        const component = this._ecsInstance.componentManager.getComponent(
           entity,
           this._needed[i],
         );
-        if (!component) continue entityLoop;
-        needed.addItem(component);
+        if (!isSome(component)) continue entityLoop;
+        needed.push(component.value);
       }
 
       const optional: OrderedComponentOptionTuple<Optional> =
         [] as OrderedComponentOptionTuple<Optional>;
       for (let i = 0; i < this._optional.length; i++) {
-        const component = this._ecsInstance.getComponent(
+        const component = this._ecsInstance.componentManager.getComponent(
           entity,
           this._optional[i],
         );
-        optional.push(component);
+        optional.push(isSome(component) ? component : none());
       }
 
       const components: JoinedData<Needed, Optional> = [...needed, ...optional];
