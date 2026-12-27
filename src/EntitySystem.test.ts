@@ -1,12 +1,18 @@
 /*eslint no-empty-function: off*/
 import { beforeEach, describe, expect, it, rs } from '@rstest/core';
+import { none } from 'onsreo';
 import { Bag } from './Bag';
 import { Component } from './Component';
 import ecsRig from './EcsRig';
 import type { Entity } from './Entity';
 import { EntitySystem, type EntitySystemArgs } from './EntitySystem';
 import type { Query } from './Query';
-import type { SmartUpdate } from './types';
+import type {
+  ComponentOptionTuple,
+  ComponentTuple,
+  JoinedResult,
+  SmartUpdate,
+} from './types';
 
 describe('EntitySystem', () => {
   class TestComp extends Component {
@@ -267,6 +273,29 @@ describe('EntitySystem', () => {
       rig.ecs.runSystems();
       expect(spy).toHaveBeenCalledTimes(1);
       expect(spy.mock.calls[0][0]).toEqual(entity2);
+    });
+  });
+
+  it('should pass resolved components to join', () => {
+    ecsRig((rig) => {
+      class OptionalComp extends Component {}
+      class JoinSystem<T extends object = object> extends EntitySystem<T> {
+        constructor(props: EntitySystemArgs<T>) {
+          super({ ...props, needed: [TestComp], optional: [OptionalComp] });
+        }
+        join(
+          _result: JoinedResult<ComponentTuple, ComponentOptionTuple>,
+        ): void {}
+      }
+      const system = rig.ecs.systemManager.registerSystem(JoinSystem, {});
+      const spy = rs.spyOn(system, 'join');
+      const entity = rig.ecs.createEntity();
+      const comp = new TestComp();
+      rig.ecs.addComponent(entity, comp);
+      system.addEntity(entity);
+      system.processJoin();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0][0]).toEqual([[comp, none()], entity]);
     });
   });
 });
