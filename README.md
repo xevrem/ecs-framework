@@ -85,28 +85,31 @@ class FooSystem extends EntitySystem<any, Needed, Optional, Unwanted> {
    */
   process(entity: Entity, query: Query<Needed, Optional>) {
     /*
-     * `query.retrieve` returns a tuple of needed components
-     * followed by optional components in the order they are
-     * defined i.e., `[Foo, Bar, Optional<Baz>]`
+     * `query.retrieve` returns a `Result` containing a tuple of
+     * needed components followed by optional components in the
+     * order they are defined i.e., `[Foo, Bar, Optional<Baz>]`
      */
-    const [foo, bar, maybeBaz] = query.retrieve();
+    const result = query.retrieve();
+    if (isOk(result)) {
+      const [foo, bar, maybeBaz] = result.value;
 
-    /*
-     * since foo is needed, and a system -only- processes enties
-     * that have needed components foo will always be defined
-     */
-    foo.myDataProp += 22;
-    bar.data.subData = 'hihi';
+      /*
+       * since foo is needed, and a system -only- processes enties
+       * that have needed components foo will always be defined
+       */
+      foo.myDataProp += 22;
+      bar.data.subData = 'hihi';
 
-    /*
-     * since baz is optional, it may or may not belong to this
-     * entity, so you need to check
-     */
-    if(is_some(maybeBaz)) {
-      // baz is defined, so its safe to work on it
-      baz.value = new Value();
-    } else {
-      // there was no baz on this entity, so it is not safe
+      /*
+       * since baz is optional, it may or may not belong to this
+       * entity, so you need to check
+       */
+      if (isSome(maybeBaz)) {
+        // baz is defined, so its safe to work on it
+        maybeBaz.value.value = new Value();
+      } else {
+        // there was no baz on this entity, so it is not safe
+      }
     }
   }
 
@@ -151,7 +154,7 @@ ecs.withSystem(
      * come after needed components obviously, unwanted components are
      * never returned.
      */
-    for (const [[foo, bar], entity] of query.join()) {
+    for (const [[foo, bar, maybeBaz], entity] of query.join()) {
       /*
        * `foo` and `bar` are defined, and are of type `Foo`, and
        * `Bar` respectively, so we can work on them safely.
@@ -161,9 +164,9 @@ ecs.withSystem(
 
       // since `baz` is optional (i.e., of type `Optional<Baz>`),
       // we need to test for its existance before we can safely work on it.
-      if (is_some(baz)) {
+      if (isSome(maybeBaz)) {
         // `baz` exists and is of type `Baz` on this entity
-        baz.value = new Value();
+        maybeBaz.value.value = new Value();
       } else {
         /*
          * `baz` does not exist on this entity, so it would not be safe to work

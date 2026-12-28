@@ -1,4 +1,4 @@
-import type { Option } from 'onsreo';
+import type { Optional } from 'onsreo';
 import { Bag } from './Bag';
 import { Entity } from './Entity';
 
@@ -43,7 +43,7 @@ export class EntityManager {
    * @param id the id of the entity requested
    * @returns the requried entity if found or `undefined`
    */
-  getEntity(id: number): Option<Entity> {
+  getEntity(id: number): Optional<Entity> {
     return this._entities.get(id);
   }
 
