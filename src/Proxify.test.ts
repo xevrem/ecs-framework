@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { isOk } from 'onsreo';
+import { isOk, isSome } from 'onsreo';
 import type { Component } from './Component';
 import ecsRig from './EcsRig';
 import { proxify } from './Proxify';
@@ -38,9 +38,24 @@ describe('Proxify', () => {
       expect(rig.ecs.updating.count).toEqual(1);
       // but two components should be updating
       if (isOk(entity)) {
-        expect(rig.ecs.updating.first?.count).toEqual(2);
-        expect(rig.ecs.updating.first?.get(foo.type)).toContainEqual(foo);
-        expect(rig.ecs.updating.first?.get(bar.type)).toContainEqual(bar);
+        const entityUpdates = rig.ecs.updating.get(entity.value.id);
+        if (isSome(entityUpdates)) {
+          expect(entityUpdates.value.count).toEqual(2);
+          const fooUpdate = entityUpdates.value.get(foo.type);
+          if (isSome(fooUpdate)) {
+            expect(fooUpdate.value[0]).toEqual(foo);
+          } else {
+            throw new Error('Expected foo update');
+          }
+          const barUpdate = entityUpdates.value.get(bar.type);
+          if (isSome(barUpdate)) {
+            expect(barUpdate.value[0]).toEqual(bar);
+          } else {
+            throw new Error('Expected bar update');
+          }
+        } else {
+          throw new Error('Expected entity updates');
+        }
       }
 
       // updat should of course reset
@@ -80,9 +95,24 @@ describe('Proxify', () => {
       expect(rig.ecs.updating.count).toEqual(1);
       // but two components should be updating
       if (isOk(entity)) {
-        expect(rig.ecs.updating.first?.count).toEqual(2);
-        expect(rig.ecs.updating.first?.get(foo.type)).toContainEqual(foo);
-        expect(rig.ecs.updating.first?.get(bar.type)).toContainEqual(bar);
+        const entityUpdates = rig.ecs.updating.get(entity.value.id);
+        if (isSome(entityUpdates)) {
+          expect(entityUpdates.value.count).toEqual(2);
+          const fooUpdate = entityUpdates.value.get(foo.type);
+          if (isSome(fooUpdate)) {
+            expect(fooUpdate.value[0]).toEqual(foo);
+          } else {
+            throw new Error('Expected foo update');
+          }
+          const barUpdate = entityUpdates.value.get(bar.type);
+          if (isSome(barUpdate)) {
+            expect(barUpdate.value[0]).toEqual(bar);
+          } else {
+            throw new Error('Expected bar update');
+          }
+        } else {
+          throw new Error('Expected entity updates');
+        }
       }
 
       // updat should of course reset

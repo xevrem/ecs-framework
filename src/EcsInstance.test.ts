@@ -779,4 +779,47 @@ describe('EcsInstance', () => {
       expect(isNone(result)).toBe(true);
     });
   });
+
+  it('getComponentByTag returns some(component) when the tagged entity has the component', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      const entity = rig.ecs.createEntity();
+      const foo = new Foo();
+      foo.data = 42;
+      rig.ecs.addComponent(entity, foo);
+      rig.ecs.tagManager.tagEntity('foo', entity);
+
+      const result = rig.ecs.getComponentByTag('foo', Foo);
+      expect(result).not.toBeUndefined();
+      expect(isSome(result)).toBe(true);
+      if (isSome(result)) {
+        expect(result.value).toBe(foo);
+        expect(result.value.data).toBe(42);
+      }
+    });
+  });
+
+  it('getComponentByTag returns none() when the tag has no entity', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+
+      const result = rig.ecs.getComponentByTag('missing', Foo);
+      expect(result).not.toBeUndefined();
+      expect(isNone(result)).toBe(true);
+    });
+  });
+
+  it('getComponentByTag returns none() when the entity does not have the component', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      const Bar = rig.makeComponentType();
+      const entity = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity, new Foo());
+      rig.ecs.tagManager.tagEntity('foo', entity);
+
+      const result = rig.ecs.getComponentByTag('foo', Bar);
+      expect(result).not.toBeUndefined();
+      expect(isNone(result)).toBe(true);
+    });
+  });
 });
