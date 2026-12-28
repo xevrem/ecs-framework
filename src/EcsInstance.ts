@@ -227,7 +227,7 @@ export class EcsInstance {
   /**
    * returns the entity with the spcified `id` if it exists
    * @param id the id of the entity requested
-   * @returns the required entity if found or `undefined`
+   * @returns the required entity if found or `none()`
    */
   getEntity(id: number): Optional<Entity> {
     return this.entityManager.getEntity(id);

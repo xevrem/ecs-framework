@@ -1,4 +1,4 @@
-import type { Optional } from 'onsreo';
+import { isSome, none, type Optional } from 'onsreo';
 import { Bag } from './Bag';
 import { Entity } from './Entity';
 
@@ -41,10 +41,11 @@ export class EntityManager {
   /**
    * returns the entity with the spcified `id` if it exists
    * @param id the id of the entity requested
-   * @returns the requried entity if found or `undefined`
+   * @returns the requried entity if found or `none()`
    */
   getEntity(id: number): Optional<Entity> {
-    return this._entities.get(id);
+    const result = this._entities.get(id);
+    return isSome(result) ? result : none();
   }
 
   /**
@@ -52,7 +53,7 @@ export class EntityManager {
    * @param entity the entity to delete
    */
   deleteEntity(entity: Entity): void {
-    if (!this._entities.get(entity.id)) return; // prevent double deletion of entities
+    if (!isSome(this._entities.get(entity.id))) return; // prevent double deletion of entities
     this._oldIds.push(entity.id);
     this._entities.set(entity.id, undefined);
   }
