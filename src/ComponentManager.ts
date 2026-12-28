@@ -102,11 +102,10 @@ export class ComponentManager {
    * @returns a bag of components of the type specified
    */
   getComponentsByType<C extends typeof Component>(
-    component: Optional<C>,
+    component: C,
   ): Optional<Bag<InstanceType<C>>> {
-    return isSome(component)
-      ? this._components.get(component.value.type)
-      : none();
+    const comps = this._components.get(component.type);
+    return isSome(comps) ? (comps as Optional<Bag<InstanceType<C>>>) : none();
   }
 
   /**
@@ -150,14 +149,12 @@ export class ComponentManager {
    */
   getComponentById<C extends typeof Component>(
     id: number,
-    component: Optional<C>,
+    component: C,
   ): Optional<InstanceType<C>> {
-    if (isSome(component)) {
-      const comps = this._components.get(component.value.type);
-      return isSome(comps) ? comps.value.get(id) : none();
-    } else {
-      return none();
-    }
+    const comps = this._components.get(component.type);
+    if (!isSome(comps)) return none();
+    const result = comps.value.get(id);
+    return isSome(result) ? (result as Optional<InstanceType<C>>) : none();
   }
 
   getComponentOfTypeId<C extends typeof Component>(
@@ -312,12 +309,9 @@ export class ComponentManager {
    */
   hasComponent<C extends typeof Component>(
     entity: Entity,
-    componentType: Optional<C>,
+    componentType: C,
   ): boolean {
-    return (
-      isSome(componentType) &&
-      this.hasComponentOfTypeId(entity, componentType.value.type)
-    );
+    return this.hasComponentOfTypeId(entity, componentType.type);
   }
 
   /**
@@ -339,12 +333,9 @@ export class ComponentManager {
    */
   hasComponentById<C extends typeof Component>(
     id: number,
-    componentType: Optional<C>,
+    componentType: C,
   ): boolean {
-    return (
-      isSome(componentType) &&
-      this.hasComponentByIdOfTypeId(id, componentType.value.type)
-    );
+    return this.hasComponentByIdOfTypeId(id, componentType.type);
   }
 
   /**
@@ -371,12 +362,9 @@ export class ComponentManager {
    */
   hasComponentByTag<C extends typeof Component>(
     tag: string,
-    component: Optional<C>,
+    component: C,
   ): boolean {
-    return (
-      isSome(component) &&
-      this.hasComponentByTagOfTypeId(tag, component.value.type)
-    );
+    return this.hasComponentByTagOfTypeId(tag, component.type);
   }
 
   reset(): void {

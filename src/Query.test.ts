@@ -260,5 +260,108 @@ describe('Query', () => {
         expect(query.data).toEqual([]);
       });
     });
+
+    it('should leave out an entity with an unwanted component', () => {
+      ecsRig((rig) => {
+        const Foo = rig.makeComponentType();
+        const Bar = rig.makeComponentType();
+        const clean = rig.ecs.createEntity();
+        const unwanted = rig.ecs.createEntity();
+        rig.ecs.addComponent(clean, new Foo());
+        rig.ecs.addComponent(unwanted, new Foo());
+        rig.ecs.addComponent(unwanted, new Bar());
+        const entities = new Bag<Entity>();
+        entities.set(clean.id, clean);
+        entities.set(unwanted.id, unwanted);
+        const query = new Query({
+          ecsInstance: rig.ecs,
+          needed: [Foo],
+          unwanted: [Bar],
+        });
+        query.resolve(entities);
+        expect(query.data.map(([, entity]) => entity)).toEqual([clean]);
+      });
+    });
+  });
+
+  describe('isOptional', () => {
+    it('should return true when the entity has an optional component', () => {
+      ecsRig((rig) => {
+        const Foo = rig.makeComponentType();
+        const Bar = rig.makeComponentType();
+        const entity = rig.ecs.createEntity();
+        rig.ecs.addComponent(entity, new Foo());
+        rig.ecs.addComponent(entity, new Bar());
+        const query = new Query({
+          ecsInstance: rig.ecs,
+          needed: [Foo],
+          optional: [Bar],
+        });
+        expect(query.isOptional(entity)).toBe(true);
+      });
+    });
+
+    it('should return false when the entity lacks the optional component', () => {
+      ecsRig((rig) => {
+        const Foo = rig.makeComponentType();
+        const Bar = rig.makeComponentType();
+        const entity = rig.ecs.createEntity();
+        rig.ecs.addComponent(entity, new Foo());
+        const query = new Query({
+          ecsInstance: rig.ecs,
+          needed: [Foo],
+          optional: [Bar],
+        });
+        expect(query.isOptional(entity)).toBe(false);
+      });
+    });
+
+    it('should skip null or undefined optional elements without throwing', () => {
+      ecsRig((rig) => {
+        const Foo = rig.makeComponentType();
+        const entity = rig.ecs.createEntity();
+        rig.ecs.addComponent(entity, new Foo());
+        const query = new Query({
+          ecsInstance: rig.ecs,
+          needed: [Foo],
+          optional: [null as unknown as typeof Foo],
+        });
+        expect(query.isOptional(entity)).toBe(false);
+        expect(query.isOptionalById(entity.id)).toBe(false);
+      });
+    });
+  });
+
+  describe('isOptionalById', () => {
+    it('should return true when the entity has an optional component', () => {
+      ecsRig((rig) => {
+        const Foo = rig.makeComponentType();
+        const Bar = rig.makeComponentType();
+        const entity = rig.ecs.createEntity();
+        rig.ecs.addComponent(entity, new Foo());
+        rig.ecs.addComponent(entity, new Bar());
+        const query = new Query({
+          ecsInstance: rig.ecs,
+          needed: [Foo],
+          optional: [Bar],
+        });
+        expect(query.isOptionalById(entity.id)).toBe(true);
+      });
+    });
+
+    it('should return false when the entity lacks the optional component', () => {
+      ecsRig((rig) => {
+        const Foo = rig.makeComponentType();
+        const Bar = rig.makeComponentType();
+        const entity = rig.ecs.createEntity();
+        rig.ecs.addComponent(entity, new Foo());
+        const query = new Query({
+          ecsInstance: rig.ecs,
+          needed: [Foo],
+          optional: [Bar],
+        });
+        expect(query.isOptionalById(entity.id)).toBe(false);
+      });
+    });
   });
 });

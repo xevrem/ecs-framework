@@ -178,16 +178,16 @@ export class Query<
 
   isOptional(entity: Entity): boolean {
     for (let i = this._optional.length; i--; ) {
-      if (this._ecsInstance.hasComponent(entity, this._optional[i]))
-        return true;
+      const opt = this._optional[i];
+      if (opt && this._ecsInstance.hasComponent(entity, opt)) return true;
     }
     return false;
   }
 
   isOptionalById(id: number): boolean {
     for (let i = this._optional.length; i--; ) {
-      if (this._ecsInstance.hasComponentById(id, this._optional[i]))
-        return true;
+      const opt = this._optional[i];
+      if (opt && this._ecsInstance.hasComponentById(id, opt)) return true;
     }
     return false;
   }
