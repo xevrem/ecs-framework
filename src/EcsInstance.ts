@@ -183,7 +183,7 @@ export class EcsInstance {
    */
   getComponent<C extends typeof Component>(
     entity: Entity,
-    componentType: Optional<C>,
+    componentType: C,
   ): Optional<InstanceType<C>> {
     return this.componentManager.getComponent(entity, componentType);
   }
@@ -196,7 +196,7 @@ export class EcsInstance {
    */
   getComponentById<C extends typeof Component>(
     id: number,
-    componentType: Optional<C>,
+    componentType: C,
   ): Optional<InstanceType<C>> {
     return this.componentManager.getComponentById(id, componentType);
   }
@@ -273,7 +273,7 @@ export class EcsInstance {
    */
   hasComponent<C extends typeof Component>(
     entity: Entity,
-    componentType: Optional<C>,
+    componentType: C,
   ): boolean {
     return this.componentManager.hasComponent(entity, componentType);
   }
@@ -296,7 +296,7 @@ export class EcsInstance {
    */
   hasComponentById<C extends typeof Component>(
     id: number,
-    componentType: Optional<C>,
+    componentType: C,
   ): boolean {
     return this.componentManager.hasComponentById(id, componentType);
   }
@@ -318,7 +318,7 @@ export class EcsInstance {
    */
   hasComponentByTag<C extends typeof Component>(
     tag: string,
-    component: Optional<C>,
+    component: C,
   ): boolean {
     return this.componentManager.hasComponentByTag(tag, component);
   }

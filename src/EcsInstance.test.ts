@@ -685,4 +685,98 @@ describe('EcsInstance', () => {
       expect(results.length).toEqual(0);
     });
   });
+
+  it('should check hasComponent with a component class', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const entity = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity, new Foo());
+      expect(rig.ecs.hasComponent(entity, Foo)).toBe(true);
+      expect(rig.ecs.hasComponent(entity, Bar)).toBe(false);
+    });
+  });
+
+  it('should check hasComponentById with a component class', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const entity = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity, new Foo());
+      expect(rig.ecs.hasComponentById(entity.id, Foo)).toBe(true);
+      expect(rig.ecs.hasComponentById(entity.id, Bar)).toBe(false);
+    });
+  });
+
+  it('should check hasComponentByTag with a component class', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const entity = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity, new Foo());
+      rig.ecs.tagManager.tagEntity('tag1', entity);
+      expect(rig.ecs.hasComponentByTag('tag1', Foo)).toBe(true);
+      expect(rig.ecs.hasComponentByTag('tag1', Bar)).toBe(false);
+    });
+  });
+
+  it('should getComponent with a component class', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const entity = rig.ecs.createEntity();
+      const foo = new Foo();
+      rig.ecs.addComponent(entity, foo);
+      const result = rig.ecs.getComponent(entity, Foo);
+      expect(isSome(result)).toBe(true);
+      if (isSome(result)) expect(result.value).toBe(foo);
+    });
+  });
+
+  it('should getComponentById with a component class', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const entity = rig.ecs.createEntity();
+      const foo = new Foo();
+      rig.ecs.addComponent(entity, foo);
+      const result = rig.ecs.getComponentById(entity.id, Foo);
+      expect(isSome(result)).toBe(true);
+      if (isSome(result)) expect(result.value).toBe(foo);
+      expect(isNone(rig.ecs.getComponentById(entity.id, Bar))).toBe(true);
+    });
+  });
+
+  it('should getComponentsByType with a component class', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const entity = rig.ecs.createEntity();
+      const foo = new Foo();
+      rig.ecs.addComponent(entity, foo);
+      const result = rig.ecs.getComponentsByType(Foo);
+      expect(isSome(result)).toBe(true);
+      if (isSome(result)) {
+        const slot = result.value.get(entity.id);
+        expect(isSome(slot)).toBe(true);
+        if (isSome(slot)) expect(slot.value).toBe(foo);
+      }
+    });
+  });
+
+  it('should return none from getComponentsByType for an unregistered class', () => {
+    ecsRig((rig) => {
+      class Unregistered extends Component {}
+      const result = rig.ecs.getComponentsByType(Unregistered);
+      expect(isNone(result)).toBe(true);
+    });
+  });
 });
