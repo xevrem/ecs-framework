@@ -1,4 +1,9 @@
-import { isSome, none, type Optional as OptionalValue } from 'onsreo';
+import {
+  isSome,
+  none,
+  type Optional as OptionalValue,
+  type Result,
+} from 'onsreo';
 import type { Bag } from './Bag';
 import type { Component } from './Component';
 import type { EcsInstance } from './EcsInstance';
@@ -227,17 +232,13 @@ export class Query<
     return this._ecsInstance.joinAll(needed, optional, unwanted);
   }
 
-  retrieve(): JoinedData<Needed, Optional> {
+  retrieve(): Result<JoinedData<Needed, Optional>, Error> {
     return this._ecsInstance.retrieve(
       this._entity,
       this._needed,
       this._optional,
     );
   }
-
-  // retrieveById(id: number): JoinedData<[], Optional> {
-  //   return this._ecsInstance.retrieveById(id, [...this._optional]);
-  // }
 
   /**
    * validates the given entity for this query

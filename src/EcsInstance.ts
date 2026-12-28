@@ -1,4 +1,13 @@
-import { isNone, isSome, type Optional } from 'onsreo';
+import {
+  err,
+  isNone,
+  isSome,
+  none,
+  type Optional,
+  ok,
+  type Result,
+  some,
+} from 'onsreo';
 import { Bag } from './Bag';
 import { type Component, isComponent } from './Component';
 import { ComponentManager } from './ComponentManager';
@@ -616,18 +625,18 @@ export class EcsInstance {
 
   _joiner<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     entity: Entity,
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): Optional<JoinedResult<Needed, Optional>> {
+  ): Optional<JoinedResult<Needed, Opt>> {
     const id = entity.id;
     let valid = true;
-    const result: OrderedComponentTuple<Needed> =
-      [] as OrderedComponentTuple<Needed>;
+    const neededResult = [] as unknown as OrderedComponentTuple<Needed>;
+    const optionalResult: unknown[] = [];
 
     if (unwanted) {
       for (let j = unwanted ? unwanted.length : 0; j--; ) {
@@ -637,187 +646,166 @@ export class EcsInstance {
         }
       }
 
-      if (!valid) return null;
+      if (!valid) return none();
     }
 
     if (needed) {
       for (let j = 0; j < needed.length; j++) {
-        const value = this.componentManager.components
-          .get(needed[j].type)
-          ?.get(id);
-        valid = (value && valid) as boolean;
-        if (!valid) break;
-        result.push(value as Component);
+        const maybeBag = this.componentManager.components.get(needed[j].type);
+        if (!isSome(maybeBag)) {
+          valid = false;
+          break;
+        }
+        const maybeComponent = maybeBag.value.get(id);
+        if (!isSome(maybeComponent)) {
+          valid = false;
+          break;
+        }
+        neededResult.push(maybeComponent.value);
       }
 
-      if (!valid) return null;
+      if (!valid) return none();
     }
 
     if (optional) {
       for (let j = 0; j < optional.length; j++) {
-        const value = this.componentManager.components
-          .get(optional[j]?.type)
-          ?.get(id);
-        result.push(value as Component);
+        const maybeBag = this.componentManager.components.get(
+          optional[j]?.type,
+        );
+        if (!isSome(maybeBag)) {
+          optionalResult.push(none());
+          continue;
+        }
+        const maybeComponent = maybeBag.value.get(id);
+        optionalResult.push(
+          isSome(maybeComponent) ? some(maybeComponent.value) : none(),
+        );
       }
     }
 
-    if (valid) return [result, entity] as JoinedResult<Needed, Optional>;
-    return null;
+    if (valid) {
+      const result = [...neededResult, ...optionalResult] as JoinedData<
+        Needed,
+        Opt
+      >;
+      return some([result, entity] as JoinedResult<Needed, Opt>);
+    }
+    return none();
   }
 
   *join<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     entities: Entity[],
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (let i = entities.length; i--; ) {
-      const entity = entities[i];
-      const id = entity.id;
-      let valid = true;
-      const result: [...Needed, ...Optional] = [] as unknown as [
-        ...Needed,
-        ...Optional,
-      ];
-
-      if (unwanted) {
-        for (let j = unwanted ? unwanted.length : 0; j--; ) {
-          if (this.hasComponentByIdOfTypeId(id, unwanted[j].type)) {
-            valid = false;
-            break;
-          }
-        }
-
-        if (!valid) continue;
-      }
-
-      if (needed) {
-        for (let j = 0; j < needed.length; j++) {
-          const value = this.componentManager.components
-            .get(needed[j]?.type)
-            ?.get(id);
-          valid = (value && valid) as boolean;
-          if (!valid) break;
-          result.push(value as Optional[number]);
-        }
-
-        if (!valid) continue;
-      }
-
-      if (optional) {
-        for (let j = 0; j < optional.length; j++) {
-          const value = this.componentManager.components
-            .get(optional[j]?.type)
-            ?.get(id);
-          result.push(value as Optional[number]);
-        }
-      }
-
-      if (valid) yield [result, entity] as JoinedResult<Needed, Optional>;
+      const valid = this._joiner(entities[i], needed, optional, unwanted);
+      if (isNone(valid)) continue;
+      yield valid.value;
     }
     return;
   }
 
   *joinByBag<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     bag: Bag<Entity>,
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (let i = bag.length; i--; ) {
       const entity = bag.get(i);
-      if (!entity) continue;
-      const valid = this._joiner(entity, needed, optional, unwanted);
-      if (!valid) continue;
-      yield valid;
+      if (!isSome(entity)) continue;
+      const valid = this._joiner(entity.value, needed, optional, unwanted);
+      if (isNone(valid)) continue;
+      yield valid.value;
     }
     return;
   }
 
   *joinByComponentBag<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     bag: Bag<Component>,
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (let i = bag.length; i--; ) {
       const component = bag.get(i);
-      if (!component) continue;
-      const entity = this.getEntity(component.owner);
-      if (!entity) continue;
-      const valid = this._joiner(entity, needed, optional, unwanted);
-      if (!valid) continue;
-      yield valid;
+      if (!isSome(component)) continue;
+      const entity = this.getEntity(component.value.owner);
+      if (!isSome(entity)) continue;
+      const valid = this._joiner(entity.value, needed, optional, unwanted);
+      if (isNone(valid)) continue;
+      yield valid.value;
     }
     return;
   }
 
   *joinByGroup<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     group: string,
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     const bag = this.groupManager.getGroup(group);
-    if (!bag) return [];
-    yield* this.joinByBag(bag, needed, optional, unwanted);
+    if (isNone(bag)) return;
+    yield* this.joinByBag(bag.value, needed, optional, unwanted);
   }
 
   *joinById<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     ids: number[],
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (let i = ids.length; i--; ) {
       const id = ids[i];
       const entity = this.getEntity(id);
-      if (!entity) continue;
-      const valid = this._joiner(entity, needed, optional, unwanted);
-      if (!valid) continue;
-      yield valid;
+      if (!isSome(entity)) continue;
+      const valid = this._joiner(entity.value, needed, optional, unwanted);
+      if (isNone(valid)) continue;
+      yield valid.value;
     }
     return;
   }
 
   *joinByTag<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     tags: string[],
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (let i = tags.length; i--; ) {
       const tag = tags[i];
       const entity = this.tagManager.getEntityByTag(tag);
-      if (!entity) continue;
-      const valid = this._joiner(entity, needed, optional, unwanted);
-      if (!valid) continue;
-      yield valid;
+      if (isNone(entity)) continue;
+      const valid = this._joiner(entity.value, needed, optional, unwanted);
+      if (isNone(valid)) continue;
+      yield valid.value;
     }
     return;
   }
@@ -827,110 +815,112 @@ export class EcsInstance {
    */
   *joinAll<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (let i = this.entityManager.entities.length; i--; ) {
       const entity = this.entityManager.entities.get(i);
-      if (!entity) continue;
-      const valid = this._joiner(entity, needed, optional, unwanted);
-      if (!valid) continue;
-      yield valid;
+      if (!isSome(entity)) continue;
+      const valid = this._joiner(entity.value, needed, optional, unwanted);
+      if (isNone(valid)) continue;
+      yield valid.value;
     }
     return;
   }
 
   *joinBySet<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     set: Set<Entity>,
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (const entity of set) {
       const value = this._joiner(entity, needed, optional, unwanted);
-      if (value) {
-        yield value;
+      if (isSome(value)) {
+        yield value.value;
       }
     }
   }
 
   *joinByComponentSet<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
     Unwanted extends ComponentTuple = [],
   >(
     set: Set<Component>,
     needed?: [...Needed],
-    optional?: [...Optional],
+    optional?: [...Opt],
     unwanted?: [...Unwanted],
-  ): IterableIterator<JoinedResult<Needed, Optional>> {
+  ): IterableIterator<JoinedResult<Needed, Opt>> {
     for (const component of set) {
       const entity = this.getEntity(component.owner);
-      if (!entity) continue;
-      const value = this._joiner(entity, needed, optional, unwanted);
-      if (!value) continue;
-      yield value;
+      if (!isSome(entity)) continue;
+      const value = this._joiner(entity.value, needed, optional, unwanted);
+      if (isNone(value)) continue;
+      yield value.value;
     }
   }
 
   retrieve<
     Needed extends ComponentTuple = [],
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
   >(
     entity: Entity,
     needed?: [...Needed],
-    optional?: [...Optional],
-  ): JoinedData<Needed, Optional> {
+    optional?: [...Opt],
+  ): Result<JoinedData<Needed, Opt>, Error> {
     const results = this._joiner(entity, needed, optional);
-    if (results) {
-      const [comps, _ent] = results;
-      return comps;
+    if (isSome(results)) {
+      const [comps, _ent] = results.value;
+      return ok(comps);
     }
-    throw new Error('RETRIEVE FAILED!');
+    return err(new Error('RETRIEVE FAILED!'));
   }
 
   retrieveById<
     Needed extends ComponentTuple = [],
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
   >(
     id: number,
     needed?: [...Needed],
-    optional?: [...Optional],
-  ): JoinedData<Needed, Optional> {
+    optional?: [...Opt],
+  ): Result<JoinedData<Needed, Opt>, Error> {
     const entity = this.getEntity(id);
-    if (isNone(entity)) throw new Error('ID DOES NOT CORRESPOND TO ENTITY!');
-    const results = this._joiner(entity, needed, optional);
-    if (results) {
-      const [comps, _ent] = results;
-      return comps;
+    if (!isSome(entity))
+      return err(new Error('ID DOES NOT CORRESPOND TO ENTITY!'));
+    const results = this._joiner(entity.value, needed, optional);
+    if (isSome(results)) {
+      const [comps, _ent] = results.value;
+      return ok(comps);
     }
-    throw new Error('RETRIEVE FAILED');
+    return err(new Error('RETRIEVE FAILED'));
   }
 
   retrieveByTag<
     Needed extends ComponentTuple,
-    Optional extends ComponentOptionTuple = [],
+    Opt extends ComponentOptionTuple = [],
   >(
     tag: string,
     needed?: [...Needed],
-    optional?: [...Optional],
-  ): JoinedData<Needed, Optional> {
+    optional?: [...Opt],
+  ): Result<JoinedData<Needed, Opt>, Error> {
     const entity = this.getEntityByTag(tag);
-    if (isNone(entity)) throw new Error('TAG DOES NOT CORRESPOND TO ENTITY!');
-    const results = this._joiner(entity, needed, optional);
-    if (results) {
-      const [comps, _ent] = results;
-      return comps;
+    if (isNone(entity))
+      return err(new Error('TAG DOES NOT CORRESPOND TO ENTITY!'));
+    const results = this._joiner(entity.value, needed, optional);
+    if (isSome(results)) {
+      const [comps, _ent] = results.value;
+      return ok(comps);
     }
-    throw new Error('RETRIEVE FAILED');
+    return err(new Error('RETRIEVE FAILED'));
   }
 
   *query<Needed extends ComponentTuple>(
@@ -938,24 +928,24 @@ export class EcsInstance {
   ): IterableIterator<OrderedComponentTuple<Needed>> {
     for (let i = this.entityManager.entities.length; i--; ) {
       const entity = this.entityManager.entities.get(i);
-      if (!entity) continue;
+      if (!isSome(entity)) continue;
       let valid = true;
       const result: OrderedComponentTuple<Needed> =
         [] as OrderedComponentTuple<Needed>;
       for (let j = 0; j < needed.length; j++) {
-        const components = this.componentManager.components.get(needed[j].type);
-        if (components) {
-          const component = components.get(i);
-          if (isNone(component)) {
-            valid = false;
-            break;
-          }
-          valid = !!component && valid;
-          if (!valid) break;
-          result.push(component);
+        const maybeBag = this.componentManager.components.get(needed[j].type);
+        if (!isSome(maybeBag)) {
+          valid = false;
+          break;
         }
+        const maybeComponent = maybeBag.value.get(i);
+        if (!isSome(maybeComponent)) {
+          valid = false;
+          break;
+        }
+        result.push(maybeComponent.value);
       }
-      if (valid) yield result; // as OptionTuple<T>;
+      if (valid) yield result;
     }
     return;
   }

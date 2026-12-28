@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@rstest/core';
-import { isNone, isSome } from 'onsreo';
+import { isErr, isNone, isOk, isSome } from 'onsreo';
+import { Component } from './Component';
 import { EcsInstance } from './EcsInstance';
 import ecsRig from './EcsRig';
 
@@ -95,17 +96,32 @@ describe('EcsInstance', () => {
       const e2 = rig.ecs.createEntity();
       const e3 = rig.ecs.createEntity();
 
-      rig.ecs.addComponent(e1, new Foo());
-      rig.ecs.addComponent(e2, new Foo());
-      rig.ecs.addComponent(e3, new Foo());
-      rig.ecs.addComponent(e2, new Bar());
-      rig.ecs.addComponent(e3, new Baz());
+      const foo1 = new Foo();
+      const foo2 = new Foo();
+      const foo3 = new Foo();
+      const bar2 = new Bar();
+      const baz3 = new Baz();
+      rig.ecs.addComponent(e1, foo1);
+      rig.ecs.addComponent(e2, foo2);
+      rig.ecs.addComponent(e3, foo3);
+      rig.ecs.addComponent(e2, bar2);
+      rig.ecs.addComponent(e3, baz3);
       rig.ecs.resolveEntities();
       let neededCount = 0,
         optionalCount = 0;
-      for (const [[foo, bar]] of rig.ecs.joinAll([Foo], [Bar], [Baz])) {
-        foo && neededCount++;
-        bar && optionalCount++;
+      for (const [[foo, bar], entity] of rig.ecs.joinAll([Foo], [Bar], [Baz])) {
+        if (entity === e1) expect(foo).toBe(foo1);
+        if (entity === e2) {
+          expect(foo).toBe(foo2);
+          expect(isSome(bar)).toBe(true);
+          if (isSome(bar)) expect(bar.value).toBe(bar2);
+        }
+        if (entity === e3) {
+          expect(foo).toBe(foo3);
+          expect(isNone(bar)).toBe(true);
+        }
+        if (foo) neededCount++;
+        if (isSome(bar)) optionalCount++;
       }
       expect(neededCount).toEqual(2);
       expect(optionalCount).toEqual(1);
@@ -124,22 +140,37 @@ describe('EcsInstance', () => {
       const e2 = rig.ecs.createEntity();
       const e3 = rig.ecs.createEntity();
 
-      rig.ecs.addComponent(e1, new Foo());
-      rig.ecs.addComponent(e2, new Foo());
-      rig.ecs.addComponent(e3, new Foo());
-      rig.ecs.addComponent(e2, new Bar());
-      rig.ecs.addComponent(e3, new Baz());
+      const foo1 = new Foo();
+      const foo2 = new Foo();
+      const foo3 = new Foo();
+      const bar2 = new Bar();
+      const baz3 = new Baz();
+      rig.ecs.addComponent(e1, foo1);
+      rig.ecs.addComponent(e2, foo2);
+      rig.ecs.addComponent(e3, foo3);
+      rig.ecs.addComponent(e2, bar2);
+      rig.ecs.addComponent(e3, baz3);
       rig.ecs.resolveEntities();
       let neededCount = 0,
         optionalCount = 0;
-      for (const [[foo, bar]] of rig.ecs.join(
+      for (const [[foo, bar], entity] of rig.ecs.join(
         [e1, e2, e3],
         [Foo],
         [Bar],
         [Baz],
       )) {
-        foo && neededCount++;
-        bar && optionalCount++;
+        if (entity === e1) expect(foo).toBe(foo1);
+        if (entity === e2) {
+          expect(foo).toBe(foo2);
+          expect(isSome(bar)).toBe(true);
+          if (isSome(bar)) expect(bar.value).toBe(bar2);
+        }
+        if (entity === e3) {
+          expect(foo).toBe(foo3);
+          expect(isNone(bar)).toBe(true);
+        }
+        if (foo) neededCount++;
+        if (isSome(bar)) optionalCount++;
       }
       expect(neededCount).toEqual(2);
       expect(optionalCount).toEqual(1);
@@ -157,17 +188,29 @@ describe('EcsInstance', () => {
       const e1 = rig.ecs.createEntity();
       const e2 = rig.ecs.createEntity();
 
-      rig.ecs.addComponent(e1, new Foo());
-      rig.ecs.addComponent(e2, new Foo());
-      rig.ecs.addComponent(e2, new Bar());
+      const foo1 = new Foo();
+      const foo2 = new Foo();
+      const bar2 = new Bar();
+      rig.ecs.addComponent(e1, foo1);
+      rig.ecs.addComponent(e2, foo2);
+      rig.ecs.addComponent(e2, bar2);
       rig.ecs.resolveEntities();
 
-      let [foo, bar] = rig.ecs.retrieve(e1, [Foo], [Bar]);
-      expect(foo).toBeDefined();
-      expect(bar).not.toBeDefined();
-      [foo, bar] = rig.ecs.retrieve(e2, [Foo, Bar]);
-      expect(foo).toBeDefined();
-      expect(bar).toBeDefined();
+      const result1 = rig.ecs.retrieve(e1, [Foo], [Bar]);
+      expect(isOk(result1)).toBe(true);
+      if (isOk(result1)) {
+        const [foo, bar] = result1.value;
+        expect(foo).toBe(foo1);
+        expect(isNone(bar)).toBe(true);
+      }
+
+      const result2 = rig.ecs.retrieve(e2, [Foo, Bar]);
+      expect(isOk(result2)).toBe(true);
+      if (isOk(result2)) {
+        const [foo, bar] = result2.value;
+        expect(foo).toBe(foo2);
+        expect(bar).toBe(bar2);
+      }
     });
   });
 
@@ -187,12 +230,21 @@ describe('EcsInstance', () => {
       rig.ecs.addComponent(e2, new Bar());
       rig.ecs.resolveEntities();
 
-      let [foo, bar] = rig.ecs.retrieveById(e1.id, [Foo], [Bar]);
-      expect(foo).toBeDefined();
-      expect(bar).not.toBeDefined();
-      [foo, bar] = rig.ecs.retrieveById(e2.id, [Foo, Bar]);
-      expect(foo).toBeDefined();
-      expect(bar).toBeDefined();
+      const result1 = rig.ecs.retrieveById(e1.id, [Foo], [Bar]);
+      expect(isOk(result1)).toBe(true);
+      if (isOk(result1)) {
+        const [foo, bar] = result1.value;
+        expect(foo).toBeDefined();
+        expect(isNone(bar)).toBe(true);
+      }
+
+      const result2 = rig.ecs.retrieveById(e2.id, [Foo, Bar]);
+      expect(isOk(result2)).toBe(true);
+      if (isOk(result2)) {
+        const [foo, bar] = result2.value;
+        expect(foo).toBeDefined();
+        expect(bar).toBeDefined();
+      }
     });
   });
 
@@ -234,6 +286,403 @@ describe('EcsInstance', () => {
       rig.ecs.deleteEntity(entity);
       rig.ecs.resolveEntities();
       expect(deleted).toEqual([entity]);
+    });
+  });
+
+  it('should iterate over entities with joinByBag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      const foo1 = new Foo();
+      const foo2 = new Foo();
+      rig.ecs.addComponent(e1, foo1);
+      rig.ecs.addComponent(e2, foo2);
+      rig.ecs.resolveEntities();
+
+      const bag = rig.ecs.entityManager.entities;
+      const results = [...rig.ecs.joinByBag(bag, [Foo])];
+      expect(results.length).toEqual(2);
+      for (const [[foo], entity] of results) {
+        if (entity === e1) expect(foo).toBe(foo1);
+        if (entity === e2) expect(foo).toBe(foo2);
+      }
+    });
+  });
+
+  it('should skip empty entity slots in joinByBag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.resolveEntities();
+      rig.ecs.deleteEntity(e1);
+      rig.ecs.resolveEntities();
+
+      const bag = rig.ecs.entityManager.entities;
+      const results = [...rig.ecs.joinByBag(bag, [Foo])];
+      expect(results.length).toEqual(1);
+    });
+  });
+
+  it('should iterate over entities with joinByComponentBag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.resolveEntities();
+
+      const fooBag = rig.ecs.componentManager.components.get(Foo.type);
+      expect(isSome(fooBag)).toBe(true);
+      if (isSome(fooBag)) {
+        const results = [...rig.ecs.joinByComponentBag(fooBag.value, [Foo])];
+        expect(results.length).toEqual(2);
+      }
+    });
+  });
+
+  it('should skip absent component owners in joinByComponentBag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const foo1 = new Foo();
+      rig.ecs.addComponent(e1, foo1);
+      rig.ecs.resolveEntities();
+      rig.ecs.deleteEntity(e1);
+      rig.ecs.resolveEntities();
+
+      const fooBag = rig.ecs.componentManager.components.get(Foo.type);
+      expect(isSome(fooBag)).toBe(true);
+      if (isSome(fooBag)) {
+        const results = [...rig.ecs.joinByComponentBag(fooBag.value, [Foo])];
+        expect(results.length).toEqual(0);
+      }
+    });
+  });
+
+  it('should iterate over entities with joinByGroup', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.groupManager.addEntityToGroup('group1', e1);
+      rig.ecs.groupManager.addEntityToGroup('group1', e2);
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.joinByGroup('group1', [Foo])];
+      expect(results.length).toEqual(2);
+    });
+  });
+
+  it('should yield nothing from joinByGroup for a missing group', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const results = [...rig.ecs.joinByGroup('nonexistent', [Foo])];
+      expect(results.length).toEqual(0);
+    });
+  });
+
+  it('should iterate over entities with joinById', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.joinById([e1.id, e2.id], [Foo])];
+      expect(results.length).toEqual(2);
+    });
+  });
+
+  it('should skip absent ids in joinById', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.joinById([e1.id, 9999], [Foo])];
+      expect(results.length).toEqual(1);
+    });
+  });
+
+  it('should iterate over entities with joinByTag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.tagManager.tagEntity('tag1', e1);
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.joinByTag(['tag1'], [Foo])];
+      expect(results.length).toEqual(1);
+    });
+  });
+
+  it('should skip absent tags in joinByTag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.tagManager.tagEntity('tag1', e1);
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.joinByTag(['tag1', 'nonexistent'], [Foo])];
+      expect(results.length).toEqual(1);
+    });
+  });
+
+  it('should iterate over entities with joinBySet', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.resolveEntities();
+
+      const set = new Set([e1, e2]);
+      const results = [...rig.ecs.joinBySet(set, [Foo])];
+      expect(results.length).toEqual(2);
+    });
+  });
+
+  it('should iterate over entities with joinByComponentSet', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      const foo1 = new Foo();
+      const foo2 = new Foo();
+      rig.ecs.addComponent(e1, foo1);
+      rig.ecs.addComponent(e2, foo2);
+      rig.ecs.resolveEntities();
+
+      const set = new Set([foo1, foo2]);
+      const results = [...rig.ecs.joinByComponentSet(set, [Foo])];
+      expect(results.length).toEqual(2);
+    });
+  });
+
+  it('should skip absent component owners in joinByComponentSet', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const foo1 = new Foo();
+      rig.ecs.addComponent(e1, foo1);
+      rig.ecs.resolveEntities();
+      rig.ecs.deleteEntity(e1);
+      rig.ecs.resolveEntities();
+
+      const set = new Set([foo1]);
+      const results = [...rig.ecs.joinByComponentSet(set, [Foo])];
+      expect(results.length).toEqual(0);
+    });
+  });
+
+  it('should retrieve components by tag with retrieveByTag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.tagManager.tagEntity('tag1', e1);
+      rig.ecs.resolveEntities();
+
+      const result = rig.ecs.retrieveByTag('tag1', [Foo], [Bar]);
+      expect(isOk(result)).toBe(true);
+      if (isOk(result)) {
+        const [foo, bar] = result.value;
+        expect(foo).toBeDefined();
+        expect(isNone(bar)).toBe(true);
+      }
+    });
+  });
+
+  it('should return err from retrieveByTag for an absent tag', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const result = rig.ecs.retrieveByTag('nonexistent', [Foo]);
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) {
+        expect(result.value.message).toBe('TAG DOES NOT CORRESPOND TO ENTITY!');
+      }
+    });
+  });
+
+  it('should return err from retrieveById for an absent id', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const result = rig.ecs.retrieveById(9999, [Foo]);
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) {
+        expect(result.value.message).toBe('ID DOES NOT CORRESPOND TO ENTITY!');
+      }
+    });
+  });
+
+  it('should return err from retrieve when a needed component is missing', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.resolveEntities();
+
+      const result = rig.ecs.retrieve(e1, [Foo, Bar]);
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) {
+        expect(result.value.message).toBe('RETRIEVE FAILED!');
+      }
+    });
+  });
+
+  it('should return err from retrieveById when a needed component is missing', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.resolveEntities();
+
+      const result = rig.ecs.retrieveById(e1.id, [Foo, Bar]);
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) {
+        expect(result.value.message).toBe('RETRIEVE FAILED');
+      }
+    });
+  });
+
+  it('should return err from retrieveByTag when a needed component is missing', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.tagManager.tagEntity('tag1', e1);
+      rig.ecs.resolveEntities();
+
+      const result = rig.ecs.retrieveByTag('tag1', [Foo, Bar]);
+      expect(isErr(result)).toBe(true);
+      if (isErr(result)) {
+        expect(result.value.message).toBe('RETRIEVE FAILED');
+      }
+    });
+  });
+
+  it('should iterate over matching entities with query', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const Bar = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Bar);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      const e3 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.addComponent(e2, new Bar());
+      rig.ecs.addComponent(e3, new Bar());
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.query([Foo])];
+      expect(results.length).toEqual(2);
+      for (const [foo] of results) {
+        expect(foo).toBeDefined();
+      }
+    });
+  });
+
+  it('should match no entities in query for an unregistered component type', () => {
+    ecsRig((rig) => {
+      class Unregistered extends Component {}
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.query([Unregistered])];
+      expect(results.length).toEqual(0);
+    });
+  });
+
+  it('should skip deleted entity slots in joinAll', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.resolveEntities();
+      rig.ecs.deleteEntity(e1);
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.joinAll([Foo])];
+      expect(results.length).toEqual(1);
+    });
+  });
+
+  it('should skip deleted entity slots in query', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      const e2 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.addComponent(e2, new Foo());
+      rig.ecs.resolveEntities();
+      rig.ecs.deleteEntity(e1);
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.query([Foo])];
+      expect(results.length).toEqual(1);
+    });
+  });
+
+  it('should match no entities in joinAll for an unregistered needed component type', () => {
+    ecsRig((rig) => {
+      class Unregistered extends Component {}
+      const Foo = rig.makeComponentType();
+      rig.ecs.componentManager.registerComponent(Foo);
+      const e1 = rig.ecs.createEntity();
+      rig.ecs.addComponent(e1, new Foo());
+      rig.ecs.resolveEntities();
+
+      const results = [...rig.ecs.joinAll([Unregistered])];
+      expect(results.length).toEqual(0);
     });
   });
 });
