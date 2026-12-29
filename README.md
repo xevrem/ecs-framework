@@ -28,9 +28,9 @@ foo.myDataProp = 42;
 
 /*
  * note all entities defined this way are "Results"
- * and should be checked for validity just in-case
+ * and should be checked for validity just in case
  * something bad happened during creation. This is
- * only really necissary if you need the entity id
+ * only really necessary if you need the entity id
  * right after it is created. NOTE: you don't have
  * to check the entity, but if you wanted to make
  * use of its `id` after creation, you would need
@@ -43,7 +43,7 @@ const entity = ecs
   .group('has foo')
   .build();
 
-if (is_ok(entity)) {
+if (isOk(entity)) {
   // ok, entity is good
 } else {
   // oh no, your entity creation failed.
@@ -82,8 +82,9 @@ class FooSystem extends EntitySystem<any, Needed, Optional, Unwanted> {
    * returns positively. It will be called against every
    * entity currently registered to this system. The ECS
    * manages this, so no need to worry :)
+   * `delta` is the frame delta time set by `ecs.updateTime(time)`.
    */
-  process(entity: Entity, query: Query<Needed, Optional>) {
+  process(entity: Entity, query: Query<Needed, Optional, Unwanted>, delta: number) {
     /*
      * `query.retrieve` returns a `Result` containing a tuple of
      * needed components followed by optional components in the
@@ -94,10 +95,10 @@ class FooSystem extends EntitySystem<any, Needed, Optional, Unwanted> {
       const [foo, bar, maybeBaz] = result.value;
 
       /*
-       * since foo is needed, and a system -only- processes enties
+       * since foo is needed, and a system -only- processes entities
        * that have needed components foo will always be defined
        */
-      foo.myDataProp += 22;
+      foo.myDataProp += 22 * delta;
       bar.data.subData = 'hihi';
 
       /*
@@ -105,7 +106,7 @@ class FooSystem extends EntitySystem<any, Needed, Optional, Unwanted> {
        * entity, so you need to check
        */
       if (isSome(maybeBaz)) {
-        // baz is defined, so its safe to work on it
+        // baz is defined, so it's safe to work on it
         maybeBaz.value.value = new Value();
       } else {
         // there was no baz on this entity, so it is not safe
@@ -122,14 +123,14 @@ class FooSystem extends EntitySystem<any, Needed, Optional, Unwanted> {
    * same as the definition order of `Needed` components, followed by
    * the definition order of `Optional` components.
    */
-   join([[foo, bar, maybeBaz], entity]: JoinedResult<Needed, Optional>) {
+   join([[foo, bar, maybeBaz], entity]: JoinedResult<Needed, Optional>, delta: number) {
      ...
    }
    
    /*
     * There are also helpful lifecycle methods that are called at various
     * points when entities are added, removed, created, updated, or deleted.
-    * as well as system specific methods called during initialization, 
+    * As well as system specific methods called during initialization, 
     * loading, reset, and destruction ECS phases.
     */
 }
@@ -139,7 +140,7 @@ class FooSystem extends EntitySystem<any, Needed, Optional, Unwanted> {
 
 ```typescript
 /*
- * Functional systems take up-to 3 component tuples, defining their
+ * Functional systems take up to 3 component tuples, defining their
  * Needed, Optional, and Unwanted components, in that order
  */
 ecs.withSystem(
@@ -148,7 +149,7 @@ ecs.withSystem(
     [Baz],
     [Nope],
   ],
-  ({ query }) => {
+  ({ query, delta }) => {
     /*
      * components are returned in order of definition. Optional components
      * come after needed components obviously, unwanted components are
@@ -159,11 +160,11 @@ ecs.withSystem(
        * `foo` and `bar` are defined, and are of type `Foo`, and
        * `Bar` respectively, so we can work on them safely.
        */
-      foo.myDataProp += 22;
+      foo.myDataProp += 22 * delta;
       bar.data.subData = 'hihi';
 
       // since `baz` is optional (i.e., of type `Optional<Baz>`),
-      // we need to test for its existance before we can safely work on it.
+      // we need to test for its existence before we can safely work on it.
       if (isSome(maybeBaz)) {
         // `baz` exists and is of type `Baz` on this entity
         maybeBaz.value.value = new Value();
@@ -178,8 +179,7 @@ ecs.withSystem(
 );
 
 /*
- * There are also several other types of functional systems that run at
- * at different times. They all have the same arguments as `withSystem`.
+ * There are also several other types of functional systems that run at different times. They all have the same arguments as `withSystem`.
  */
 
 /*
@@ -213,7 +213,7 @@ ecs.withUpdateSystem;
 ecs.registerSystem(FooSystem, {
   // false - not reactive, acts every frame;
   // true - reactive, only acts when component data update occurs
-  reactive: false
+  reactive: false,
   // order in which this system should run (i.e., first to last)
   // no number defaults to priority of 0
   priority: 1,
@@ -223,7 +223,7 @@ ecs.registerSystem(FooSystem, {
 });
 
 /*
- * For reactive systems to be notified, you need to explitly state
+ * For reactive systems to be notified, you need to explicitly state
  * that your component is updated when you alter its data.
  * OR When adding components to an entity, you can explicitly set
  * the `auto` parameter to `true` which will wrap the component in
@@ -232,7 +232,7 @@ ecs.registerSystem(FooSystem, {
  * better to use the explicit `ecs.update(component)` approach.
  */
 
-// for example, lets say `component` is of type `Foo`
+// for example, let's say `component` is of type `Foo`
 ecs.update(component);
 /*
  * now all reactive systems that have `Foo` as `needed` or `optional`
@@ -267,8 +267,11 @@ const ecs = new EcsInstance();
 ecs.registerComponent(YourComponent);
 
 // 2b) or register them all at once via import:
-import AllComponents from 'path/to/all/components';
+import * as AllComponents from 'path/to/all/components';
 ecs.registerComponents(AllComponents);
+// OR pass an object of component classes:
+ecs.registerComponents({ Foo, Bar, Baz });
+// Note: with the namespace-import form, the imported module must export only component classes, or the call fails the type check.
 
 // NOTE: you must register components before you register systems
 
@@ -285,7 +288,7 @@ ecs
     position.y = 2;
     return position;
   })
-  // make this visisble component auto-update
+  // make this visible component auto-update
   .add(new Visible(), true)
   .tag('oh hai')
   .build();
@@ -296,7 +299,7 @@ ecs.initialResolve();
 // 6) load your systems
 ecs.loadSystems();
 
-// 7) handle any intial entity creations from systems
+// 7) handle any initial entity creations from systems
 ecs.initialCreate();
 
 // 8) schedule your systems
