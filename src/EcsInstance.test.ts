@@ -822,4 +822,46 @@ describe('EcsInstance', () => {
       expect(isNone(result)).toBe(true);
     });
   });
+
+  describe('tagExists', () => {
+    it('returns false for an unused tag and true after tagging an entity', () => {
+      ecsRig((rig) => {
+        expect(rig.ecs.tagExists('player')).toBe(false);
+        const entity = rig.ecs.createEntity();
+        rig.ecs.tagManager.tagEntity('player', entity);
+        expect(rig.ecs.tagExists('player')).toBe(true);
+      });
+    });
+
+    it('returns false after removeTag', () => {
+      ecsRig((rig) => {
+        const entity = rig.ecs.createEntity();
+        rig.ecs.tagManager.tagEntity('player', entity);
+        expect(rig.ecs.tagExists('player')).toBe(true);
+        rig.ecs.tagManager.removeTag('player');
+        expect(rig.ecs.tagExists('player')).toBe(false);
+      });
+    });
+
+    it('returns false after the tagged entity is deleted', () => {
+      ecsRig((rig) => {
+        const entity = rig.ecs.createEntity();
+        rig.ecs.tagManager.tagEntity('player', entity);
+        expect(rig.ecs.tagExists('player')).toBe(true);
+        rig.ecs.deleteEntity(entity);
+        rig.ecs.resolveEntities();
+        expect(rig.ecs.tagExists('player')).toBe(false);
+      });
+    });
+
+    it('returns false after cleanUp', () => {
+      ecsRig((rig) => {
+        const entity = rig.ecs.createEntity();
+        rig.ecs.tagManager.tagEntity('player', entity);
+        expect(rig.ecs.tagExists('player')).toBe(true);
+        rig.ecs.cleanUp();
+        expect(rig.ecs.tagExists('player')).toBe(false);
+      });
+    });
+  });
 });
