@@ -27,7 +27,7 @@ export class TagManager {
   }
 
   tagExists(tag: string): boolean {
-    return Object.hasOwn(this._tags, tag);
+    return this._tags.has(tag);
   }
 
   /**
