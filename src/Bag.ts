@@ -11,6 +11,7 @@ import {
   some,
 } from 'onsreo';
 
+// shared and frozen: empty-slot reads on the hot path allocate nothing; do not mutate or replace with per-call none()
 const NONE: None = Object.freeze(none());
 
 export class Bag<T> {
@@ -422,7 +423,7 @@ export class Bag<T> {
       }
       return item;
     } else {
-      return none();
+      return NONE;
     }
   }
 
