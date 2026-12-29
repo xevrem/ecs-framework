@@ -40,9 +40,9 @@ describe('ComponentManager', () => {
       rig.ecs.componentManager.registerComponent(Foo);
       const foo = new Foo();
       const entity = rig.ecs.createEntity();
-      expect(
-        rig.ecs.componentManager.getComponent(entity, Foo),
-      ).toBeUndefined();
+      expect(rig.ecs.componentManager.getComponent(entity, Foo)).toEqual(
+        none(),
+      );
       rig.ecs.componentManager.addComponent(entity, foo);
       const comp = rig.ecs.componentManager.getComponent(entity, Foo);
       expect(comp).toBeDefined();

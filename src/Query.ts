@@ -1,9 +1,4 @@
-import {
-  isSome,
-  none,
-  type Optional as OptionalValue,
-  type Result,
-} from 'onsreo';
+import { isSome, type Optional as OptionalValue, type Result } from 'onsreo';
 import type { Bag } from './Bag';
 import type { Component } from './Component';
 import type { EcsInstance } from './EcsInstance';
@@ -76,7 +71,7 @@ export class Query<
       this._entity,
       component,
     );
-    return isSome(found) ? found : none();
+    return found;
   }
 
   resolve(entities: Bag<Entity>): void {
@@ -108,7 +103,7 @@ export class Query<
           entity,
           this._optional[i],
         );
-        optional.push(isSome(component) ? component : none());
+        optional.push(component);
       }
 
       const components: JoinedData<Needed, Optional> = [...needed, ...optional];

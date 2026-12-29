@@ -3,12 +3,16 @@ import {
   isOptional,
   isSome,
   isSomeish,
+  type None,
   none,
   type Optional,
   type Optionalish,
   optional,
   some,
 } from 'onsreo';
+
+// shared and frozen: empty-slot reads on the hot path allocate nothing; do not mutate or replace with per-call none()
+const NONE: None = Object.freeze(none());
 
 export class Bag<T> {
   private _data: Array<Optional<T>> = [];
@@ -102,9 +106,10 @@ export class Bag<T> {
 
   /**
    * return the last populated item
+   * @returns the `Some` at the last populated index, or `none()` when the bag is empty
    */
   get last(): Optional<T> {
-    return this._data[this.lastIndex(this._data.length)];
+    return this._last < 0 ? NONE : this._data[this._last];
   }
 
   /**
@@ -229,17 +234,18 @@ export class Bag<T> {
   /**
    * gets the item at the specified index
    * @param index the index of the item to retrieve
-   * @returns the item if found otherwise `undefined`
+   * @returns the `Some` at the index, or `none()` when the slot is empty or out of range
    */
   get<U extends T>(index: Optionalish<number>): Optional<U> {
-    return isSomeish(index) ? (this._data[index] as Optional<U>) : none();
+    if (!isSomeish(index)) return NONE as Optional<U>;
+    return (this._data[index] ?? NONE) as Optional<U>;
   }
 
   /**
    * sets the index to the given value. grows the bag if index exceeds capacity.
    * @param index the index to set
    * @param value the value to set. `null`, `undefined`, and `none()` clear the slot.
-   * @returns a copy of the value if successfully inserted, otherwise `undefined`
+   * @returns the stored value as an `Optional`, or `none()` when the index is negative
    */
   set(index: number, value: Optionalish<T> | Optional<T>): Optional<T> {
     if (index < 0) {
@@ -385,7 +391,7 @@ export class Bag<T> {
   /**
    * removes the specified element from the bag
    * @param element the element to remove
-   * @returns the element removed or `undefined` if no element was found
+   * @returns the removed element, or `none()` if no element was found
    */
   remove(element: T | Optional<T>): Optional<T> {
     let index: number = -1;
@@ -403,11 +409,11 @@ export class Bag<T> {
   /**
    * removes the element at the specified index
    * @param index the index for the element to remove
-   * @returns the removed element or `undefined` if it was empty or out of bounds
+   * @returns the removed element, or `none()` if the slot was empty or out of range
    */
   removeAt(index: number): Optional<T> {
     if (index < this._data.length && index >= 0) {
-      const item = this._data[index];
+      const item = this._data[index] ?? NONE;
       const lastIndex = this._last;
       const last = this.removeLast();
       // IF we removed the last slot itself THEN there is nothing to move back
@@ -417,7 +423,7 @@ export class Bag<T> {
       }
       return item;
     } else {
-      return none();
+      return NONE;
     }
   }
 
