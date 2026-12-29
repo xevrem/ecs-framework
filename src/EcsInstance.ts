@@ -201,14 +201,25 @@ export class EcsInstance {
     return this.componentManager.getComponentById(id, componentType);
   }
 
+  /**
+   * gets the component of the given type for the entity with the given tag
+   * @param tag the tag of the entity to retrieve the component from
+   * @param componentType the class of component to retrieve (not an Optional wrapper)
+   * @returns `some(component)` when the tagged entity has the component,
+   *   `none()` when the tag has no entity or the entity lacks the component.
+   *   Never returns `undefined`.
+   */
   getComponentByTag<C extends typeof Component>(
     tag: string,
-    componentType: Optional<C>,
+    componentType: C,
   ): Optional<InstanceType<C>> {
     const entity = this.getEntityByTag(tag);
-    return isSome(entity)
-      ? this.componentManager.getComponent(entity, componentType)
-      : undefined;
+    if (!isSome(entity)) return none();
+    const result = this.componentManager.getComponent(
+      entity.value,
+      componentType,
+    );
+    return isSome(result) ? result : none();
   }
 
   /**

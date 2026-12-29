@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@rstest/core';
-import { isOk, isSome } from 'onsreo';
+import { isNone, isOk, isSome } from 'onsreo';
 import { Component } from './Component';
 import { ecsRig } from './EcsRig';
 
@@ -19,7 +19,7 @@ describe('FuncQuery', () => {
         for (const [[foo, bar], _entity] of query.join()) {
           foo.data = 42;
           if (isSome(bar)) {
-            bar.data = 'oh hi';
+            bar.value.data = 'oh hi';
           }
         }
       });
@@ -29,10 +29,10 @@ describe('FuncQuery', () => {
       rig.update();
 
       const foo = rig.ecs.getComponentByTag('foo', Foo);
-      expect(foo).toBeDefined();
+      expect(isSome(foo)).toBe(true);
       expect(rig.ecs.hasComponentByTag('foo', Bar)).toBeFalsy();
       if (isSome(foo)) {
-        expect(foo.data).toEqual(42);
+        expect(foo.value.data).toEqual(42);
       }
     }, 3);
   });
@@ -62,15 +62,36 @@ describe('FuncQuery', () => {
       rig.update();
 
       expect(rig.ecs.hasComponentByTag('foo', Foo)).toBeTruthy();
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(24);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(24);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       expect(rig.ecs.hasComponentByTag('foo', Bar)).toBeFalsy();
       const bar = new Bar();
       bar.data = 'hello';
       rig.addComponent(entity, bar);
       rig.update();
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(42);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(42);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       expect(rig.ecs.hasComponentByTag('foo', Bar)).toBeTruthy();
-      expect(rig.ecs.getComponentByTag('foo', Bar)?.data).toEqual('world');
+      {
+        const result = rig.ecs.getComponentByTag('foo', Bar);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual('world');
+        } else {
+          throw new Error('Expected Bar component');
+        }
+      }
     });
   });
 
@@ -88,18 +109,53 @@ describe('FuncQuery', () => {
       // rig.update();
       expect(rig.ecs.hasComponentByTag('foo', Foo)).toBeTruthy();
       // data should be 24
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(24);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(24);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       // create a new entity
       rig.ecs.create().add(new Foo(34)).tag('bar').build();
       // foo should still be 24
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(24);
-      expect(rig.ecs.getComponentByTag('bar', Foo)?.data).toEqual(34);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(24);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
+      {
+        const result = rig.ecs.getComponentByTag('bar', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(34);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       // run update
       rig.update();
       // foo should be 42
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(42);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(42);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       // bar should be 42
-      expect(rig.ecs.getComponentByTag('bar', Foo)?.data).toEqual(42);
+      {
+        const result = rig.ecs.getComponentByTag('bar', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(42);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
     });
   });
 
@@ -119,13 +175,23 @@ describe('FuncQuery', () => {
       rig.update();
 
       expect(rig.ecs.hasComponentByTag('foo', Foo)).toBeTruthy();
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(24);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(24);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       expect(fooDelete).toBeFalsy();
       // now delete the entity
       rig.deleteEntity(entity);
       rig.update();
-      // foo should be undefined
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toBeUndefined();
+      // foo should be none
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        expect(isNone(result)).toBe(true);
+      }
       // and deleted should be true
       expect(fooDelete).toBeTruthy();
       // now to show logic
@@ -134,13 +200,23 @@ describe('FuncQuery', () => {
       rig.update();
 
       expect(rig.ecs.hasComponentByTag('foo', Foo)).toBeTruthy();
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(42);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(42);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       expect(fooDelete).toBeFalsy();
       // now delete the entity
       rig.deleteEntity(entity);
       rig.update();
-      // foo should be undefined
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toBeUndefined();
+      // foo should be none
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        expect(isNone(result)).toBe(true);
+      }
       // but since foo.data didn't match, fooDelete should still be Falsy
       expect(fooDelete).toBeFalsy();
     });
@@ -162,12 +238,19 @@ describe('FuncQuery', () => {
 
       const entity = rig.ecs.create().add(new Foo(24)).tag('foo').build();
       rig.update();
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(42);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(42);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
 
       if (isOk(entity)) {
-        const foo = rig.ecs.getComponent(entity, Foo);
+        const foo = rig.ecs.getComponent(entity.value, Foo);
         if (isSome(foo)) {
-          foo.data = 24;
+          foo.value.data = 24;
         }
       }
 
@@ -175,12 +258,26 @@ describe('FuncQuery', () => {
       rig.update();
       rig.update();
       // should still be 24
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(42);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(42);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
       // now update the entity
       rig.updateByEntity(entity);
       rig.update();
       // now should equal 42
-      expect(rig.ecs.getComponentByTag('foo', Foo)?.data).toEqual(42);
+      {
+        const result = rig.ecs.getComponentByTag('foo', Foo);
+        if (isSome(result)) {
+          expect(result.value.data).toEqual(42);
+        } else {
+          throw new Error('Expected Foo component');
+        }
+      }
     });
   });
 });
