@@ -20,12 +20,14 @@ export class ComponentManager {
   private _components: Bag<Bag<Component>>;
   private _nextTypeId: number;
   private _componentTypes: Map<string, typeof Component>;
+  private _registeredTypes: Set<typeof Component>;
 
   constructor(ecsInstance: EcsInstance) {
     this._ecsInstance = ecsInstance;
     this._components = new Bag<Bag<Component>>();
     this._nextTypeId = 0;
     this._componentTypes = new Map();
+    this._registeredTypes = new Set();
   }
 
   get allTypes(): Map<string, typeof Component> {
@@ -43,6 +45,7 @@ export class ComponentManager {
     } else if (!this._componentTypes.has(component.name)) {
       this._componentTypes.set(component.name, component);
     }
+    this._registeredTypes.add(component);
     if (!this._components.has(component.type)) {
       this._components.set(component.type, new Bag<Component>());
     }
@@ -388,9 +391,10 @@ export class ComponentManager {
     }
     this._components.clear();
     // reset the types
-    this._componentTypes.forEach((componentType) => {
+    this._registeredTypes.forEach((componentType) => {
       componentType.type = -1;
     });
+    this._registeredTypes.clear();
     this._componentTypes.clear();
     this._nextTypeId = 0;
   }

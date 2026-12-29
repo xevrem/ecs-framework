@@ -280,4 +280,63 @@ describe('ComponentManager', () => {
       ).toBe(false);
     });
   });
+
+  describe('teardown of same-named component classes', () => {
+    const makeFoo = () => {
+      class Foo extends Component {}
+      return Foo;
+    };
+
+    it('should reset every registered component class on cleanUp and assign distinct type ids in the next instance', () => {
+      const Foo1 = makeFoo();
+      const Foo2 = makeFoo();
+      class Bar extends Component {}
+
+      const ecs1 = new EcsInstance();
+      ecs1.registerComponent(Foo1);
+      ecs1.registerComponent(Foo2);
+      expect(Foo1.type).toBe(0);
+      expect(Foo2.type).toBe(1);
+
+      ecs1.cleanUp();
+      expect(Foo1.type).toBe(-1);
+      expect(Foo2.type).toBe(-1);
+
+      const ecs2 = new EcsInstance();
+      try {
+        ecs2.registerComponent(Bar);
+        ecs2.registerComponent(Foo1);
+        ecs2.registerComponent(Foo2);
+        expect([Bar.type, Foo1.type, Foo2.type]).toEqual([0, 1, 2]);
+      } finally {
+        ecs2.cleanUp();
+      }
+    });
+
+    it('should reset every registered component class on destroy and assign distinct type ids in the next instance', () => {
+      const Foo1 = makeFoo();
+      const Foo2 = makeFoo();
+      class Bar extends Component {}
+
+      const ecs1 = new EcsInstance();
+      ecs1.registerComponent(Foo1);
+      ecs1.registerComponent(Foo2);
+      expect(Foo1.type).toBe(0);
+      expect(Foo2.type).toBe(1);
+
+      ecs1.destroy();
+      expect(Foo1.type).toBe(-1);
+      expect(Foo2.type).toBe(-1);
+
+      const ecs2 = new EcsInstance();
+      try {
+        ecs2.registerComponent(Bar);
+        ecs2.registerComponent(Foo1);
+        ecs2.registerComponent(Foo2);
+        expect([Bar.type, Foo1.type, Foo2.type]).toEqual([0, 1, 2]);
+      } finally {
+        ecs2.destroy();
+      }
+    });
+  });
 });

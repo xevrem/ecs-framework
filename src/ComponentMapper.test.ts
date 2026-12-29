@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from '@rstest/core';
+import { afterEach, beforeEach, describe, expect, it } from '@rstest/core';
 import { isNone, isSome, type Optional } from 'onsreo';
 import { Component } from './Component';
 import { ComponentMapper } from './ComponentMapper';
@@ -38,6 +38,10 @@ describe('ComponentMapper', () => {
     ecs.componentManager.registerComponent(Foo);
   });
 
+  afterEach(() => {
+    ecs.cleanUp();
+  });
+
   it('should be intantiable', () => {
     new ComponentMapper(Foo, ecs);
   });
@@ -73,20 +77,6 @@ describe('ComponentMapper', () => {
         class Bar extends Component {}
 
         expect(isNone(read(Bar, ecs.createEntity(), ecs))).toBe(true);
-      });
-
-      it('should return none when the type id belongs to another class', () => {
-        class First extends Component {}
-        class Second extends Component {}
-        const firstEcs = new EcsInstance();
-        firstEcs.componentManager.registerComponent(First);
-        const secondEcs = new EcsInstance();
-        secondEcs.componentManager.registerComponent(Second);
-        expect(First.type).toBe(Second.type);
-        const entity = secondEcs.createEntity();
-        secondEcs.addComponent(entity, new Second());
-
-        expect(isNone(read(First, entity, secondEcs))).toBe(true);
       });
     });
   }

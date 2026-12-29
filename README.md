@@ -10,6 +10,8 @@ an ECS framework for JavaScript/TypeScript
 const ecs = new EcsInstance();
 ```
 
+> Note: component type IDs are stored on the component classes themselves. Always call `ecs.destroy()` or `ecs.cleanUp()` on an `EcsInstance` before creating the next one so that every registered component class has its type ID reset.
+
 ## define and register components;
 
 ```typescript
