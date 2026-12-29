@@ -1,5 +1,5 @@
 import { describe, expect, it, rs } from '@rstest/core';
-import { isSome, none, some } from 'onsreo';
+import { isNone, isSome, none, some } from 'onsreo';
 import { Bag } from './Bag';
 
 describe('Bag', () => {
@@ -556,22 +556,17 @@ describe('Bag', () => {
       expectLastIndexConsistent(bag);
     });
 
-    it('should stay consistent after add of none', () => {
+    it('should stay consistent after add of none (no-op)', () => {
       const bag = new Bag<number>();
       bag.add(1);
-      bag.add(none());
+      const lengthBefore = bag.length;
+      const result = bag.add(none());
+      expect(result).toBe(-1);
+      expect(bag.count).toBe(1);
+      expect(bag.length).toBe(1);
+      expect(bag.collect()).toEqual([1]);
+      expect(bag.data[lengthBefore]).toBeUndefined();
       expectLastIndexConsistent(bag);
-    });
-
-    it('should stay consistent after add of none over the last populated slot', () => {
-      const bag = new Bag<number>();
-      bag.set(3, 0);
-      bag.add(1);
-      bag.add(2);
-      bag.add(3);
-      bag.add(none());
-      expectLastIndexConsistent(bag);
-      expect(bag.last).toEqual(some(3));
     });
 
     it('should stay consistent after removeAt of an early slot', () => {
@@ -827,6 +822,174 @@ describe('Bag', () => {
       bag.set(0, 'x');
       // capacity is 16 by default, so -1 reads only the last data slot
       expect(bag.includes('x', -1)).toBe(false);
+    });
+  });
+
+  describe('none() handling', () => {
+    // RED: fails before the fix
+    it('set(i, none()) shrinks length when unsetting the furthest populated slot', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(2, 3);
+      bag.set(2, none());
+      expect(bag.length).toBe(2);
+      expect(bag.count).toBe(2);
+      expect(isNone(bag.get(2))).toBe(true);
+    });
+
+    // RED: fails before the fix
+    it('set(i, none()) on an empty bag does not grow length', () => {
+      const bag = new Bag<number>();
+      bag.set(3, none());
+      expect(bag.length).toBe(0);
+      expect(bag.count).toBe(0);
+      expect(bag.has(3)).toBe(false);
+      expect(bag.isEmpty).toBe(true);
+      expect(bag.lastIndex(bag.capacity)).toBe(-1);
+    });
+
+    // RED: fails before the fix
+    it('set(i, none()) beyond length on a nonempty bag preserves existing state', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      const lengthBefore = bag.length;
+      const countBefore = bag.count;
+      const lastBefore = bag.lastIndex(bag.capacity);
+      bag.set(3, none());
+      expect(bag.length).toBe(lengthBefore);
+      expect(bag.count).toBe(countBefore);
+      expect(bag.lastIndex(bag.capacity)).toBe(lastBefore);
+      expect(bag.has(3)).toBe(false);
+      expect(bag.isEmpty).toBe(false);
+    });
+
+    // RED: fails before the fix
+    it('set(i, 0) grows length and has(i) returns true', () => {
+      const bag = new Bag<number>();
+      bag.set(3, 0);
+      expect(bag.length).toBe(4);
+      expect(bag.has(3)).toBe(true);
+      expect(bag.count).toBe(1);
+    });
+
+    // RED: fails before the fix
+    it("set(i, '') grows length and has(i) returns true", () => {
+      const bag = new Bag<string>();
+      bag.set(2, '');
+      expect(bag.length).toBe(3);
+      expect(bag.has(2)).toBe(true);
+    });
+
+    // RED: fails before the fix
+    it('first returns the first Some slot when a cleared none() slot precedes it', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(0, none());
+      const first = bag.first;
+      expect(isSome(first)).toBe(true);
+      if (isSome(first)) expect(first.value).toBe(2);
+    });
+
+    // RED: fails before the fix
+    it('setBag skips none() slots, preserving existing target values', () => {
+      const source = new Bag<number>();
+      source.set(0, 1);
+      source.set(1, none());
+      source.set(2, 3);
+      const target = new Bag<number>();
+      target.set(0, 10);
+      target.set(1, 20);
+      target.set(2, 30);
+      target.setBag(source);
+      const slot0 = target.get(0);
+      const slot1 = target.get(1);
+      const slot2 = target.get(2);
+      // index 0: source has some(1), overwrites target's 10
+      expect(isSome(slot0)).toBe(true);
+      if (isSome(slot0)) expect(slot0.value).toBe(1);
+      // index 1: source has none(), should NOT overwrite target's 20
+      expect(isSome(slot1)).toBe(true);
+      if (isSome(slot1)) expect(slot1.value).toBe(20);
+      // index 2: source has some(3), overwrites target's 30
+      expect(isSome(slot2)).toBe(true);
+      if (isSome(slot2)) expect(slot2.value).toBe(3);
+    });
+
+    // RED: fails before the fix
+    it('add(none()) leaves count, length, slots, and lastIndex unchanged, returns -1', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.add(2);
+      const countBefore = bag.count;
+      const lengthBefore = bag.length;
+      const lastBefore = bag.lastIndex(bag.capacity);
+      const result = bag.add(none());
+      expect(result).toBe(-1);
+      expect(bag.count).toBe(countBefore);
+      expect(bag.length).toBe(lengthBefore);
+      expect(bag.lastIndex(bag.capacity)).toBe(lastBefore);
+      expect(bag.collect()).toEqual([1, 2]);
+      expect(bag.data[lengthBefore]).toBeUndefined();
+    });
+
+    // RED: fails before the fix
+    it('add(none()) is a no-op on a bag with holes', () => {
+      const bag = new Bag<number>();
+      bag.set(3, 10);
+      bag.add(20);
+      const countBefore = bag.count;
+      const lengthBefore = bag.length;
+      const result = bag.add(none());
+      expect(result).toBe(-1);
+      expect(bag.count).toBe(countBefore);
+      expect(bag.length).toBe(lengthBefore);
+      expect(bag.collect()).toEqual([10, 20]);
+      expect(bag.data[lengthBefore]).toBeUndefined();
+    });
+
+    // RED: fails before the fix
+    it('addBag with mixed source copies only Some slots', () => {
+      const source = new Bag<number>();
+      source.set(0, 1);
+      source.set(1, none());
+      source.set(3, 4);
+      // index 2 is a never-set hole
+      const target = new Bag<number>();
+      target.addBag(source);
+      expect(target.count).toBe(2);
+      expect(target.collect()).toEqual([1, 4]);
+    });
+
+    // CONTROL: may already pass before the fix
+    it('set(i, none()) on a populated non-furthest slot keeps length, decrements count', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(1, 2);
+      bag.set(2, 3);
+      bag.set(0, none());
+      expect(bag.length).toBe(3);
+      expect(bag.count).toBe(2);
+      expect(isNone(bag.get(0))).toBe(true);
+    });
+
+    // CONTROL: may already pass before the fix
+    it('first returns none() when all slots are cleared', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(0, none());
+      expect(isNone(bag.first)).toBe(true);
+    });
+
+    // Compile-time RED: tsc must fail on the null argument before the fix
+    it('set(i, null) clears the slot', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(0, null);
+      expect(isNone(bag.get(0))).toBe(true);
+      expect(bag.count).toBe(0);
+      expect(bag.length).toBe(0);
     });
   });
 });
