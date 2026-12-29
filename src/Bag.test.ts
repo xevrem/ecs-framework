@@ -38,9 +38,9 @@ describe('Bag', () => {
     expect(bag.length).toEqual(populatedCount);
   });
 
-  it('return undefined values by default', () => {
+  it('should return none for never-set slots', () => {
     const bag = new Bag<number>();
-    expect(bag.get(5)).toBeUndefined();
+    expect(bag.get(5)).toEqual(none());
   });
 
   it('should handle forEach', () => {
@@ -139,7 +139,7 @@ describe('Bag', () => {
   it('should be able to add elements', () => {
     const bag = new Bag<number>();
     expect(bag.length).toEqual(0);
-    expect(bag.get(0)).toBeUndefined();
+    expect(bag.get(0)).toEqual(none());
     bag.add(some(42));
     expect(bag.get(0)).toEqual(some(42));
   });
@@ -990,6 +990,109 @@ describe('Bag', () => {
       expect(isNone(bag.get(0))).toBe(true);
       expect(bag.count).toBe(0);
       expect(bag.length).toBe(0);
+    });
+  });
+
+  describe('empty slots', () => {
+    // RED: fails before the fix
+    it('get returns none() for a never-set slot inside length', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(2, 3);
+      expect(bag.get(1)).toEqual(none());
+    });
+
+    // RED: fails before the fix
+    it('get returns none() for an index past capacity', () => {
+      const bag = new Bag<number>(4);
+      expect(bag.get(100)).toEqual(none());
+    });
+
+    // RED: fails before the fix
+    it('get returns none() for a negative index', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      expect(bag.get(-1)).toEqual(none());
+    });
+
+    // RED: fails before the fix
+    it('get returns none() for a slot after clear()', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.clear();
+      expect(bag.get(0)).toEqual(none());
+    });
+
+    // RED: fails before the fix
+    it('last returns none() on a new bag', () => {
+      const bag = new Bag<number>();
+      expect(bag.last).toEqual(none());
+    });
+
+    // RED: fails before the fix
+    it('last returns none() after the last value is removed with removeLast', () => {
+      const bag = new Bag<number>();
+      bag.add(1);
+      bag.removeLast();
+      expect(bag.last).toEqual(none());
+    });
+
+    // RED: fails before the fix
+    it('removeAt returns none() for an in-range never-set slot', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(2, 3);
+      expect(bag.removeAt(1)).toEqual(none());
+    });
+
+    // RED: fails before the fix
+    it('removeAt returns none() on an empty bag', () => {
+      const bag = new Bag<number>();
+      expect(bag.removeAt(0)).toEqual(none());
+    });
+
+    // RED: fails before the fix (today both calls return undefined, same reference, frozen)
+    it('get on two different never-set holes returns the same frozen none() reference', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(3, 4);
+      const a = bag.get(1);
+      const b = bag.get(2);
+      expect(a).toEqual(none());
+      expect(b).toEqual(none());
+      expect(a).toBe(b);
+      expect(Object.isFrozen(a)).toBe(true);
+    });
+
+    // Characterization: passes before and after
+    it('get returns none() for a slot cleared with set(i, undefined)', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(0, undefined);
+      expect(bag.get(0)).toEqual(none());
+    });
+
+    // Characterization: passes before and after
+    it('get returns none() for get(undefined) and get(null)', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      expect(bag.get(undefined)).toEqual(none());
+      expect(bag.get(null)).toEqual(none());
+    });
+
+    // Characterization: passes before and after
+    it('get returns the stored Some for a populated slot', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 42);
+      expect(bag.get(0)).toEqual(some(42));
+    });
+
+    // Characterization: passes before and after
+    it('last returns the Some at the last populated index', () => {
+      const bag = new Bag<number>();
+      bag.set(0, 1);
+      bag.set(2, 3);
+      expect(bag.last).toEqual(some(3));
     });
   });
 });
