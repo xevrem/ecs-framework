@@ -114,7 +114,7 @@ export class Bag<T> {
     const size = this._data.length;
     for (let i = 0; i < size; i++) {
       const item = this.get(i);
-      if (item) return item;
+      if (isSome(item)) return item;
     }
     return none();
   }
@@ -238,35 +238,35 @@ export class Bag<T> {
   /**
    * sets the index to the given value. grows the bag if index exceeds capacity.
    * @param index the index to set
-   * @param value the value to set
+   * @param value the value to set. `null`, `undefined`, and `none()` clear the slot.
    * @returns a copy of the value if successfully inserted, otherwise `undefined`
    */
-  set(index: number, value: undefined | T | Optional<T>): Optional<T> {
+  set(index: number, value: Optionalish<T> | Optional<T>): Optional<T> {
     if (index < 0) {
       return none();
     }
     if (index >= this._data.length) {
       this.grow(index * 2);
     }
+    const wrapped = isOptional(value) ? value : optional(value);
+    const willBeSome = isSome(wrapped);
     let lastIndexBelow: number | undefined;
     // IF we are setting a valid value larger than the current index
     // THEN update our length
-    if (index >= this._length && value) {
+    if (index >= this._length && willBeSome) {
       this._length = index + 1;
     } else if (
       // IF we already are the furthest item
       index === this._length - 1 &&
       // AND we're unassignining it
-      !value
+      !willBeSome
     ) {
       // THEN get the furthest index lower than ours
       lastIndexBelow = this.lastIndex(index);
       this._length = lastIndexBelow + 1;
     }
 
-    const wrapped = isOptional(value) ? value : optional(value);
     const wasSome = isSome(this._data[index]);
-    const willBeSome = isSome(wrapped);
     if (!wasSome && willBeSome) this._count += 1;
     if (wasSome && !willBeSome) this._count -= 1;
     if (willBeSome && index > this._last) {
@@ -282,8 +282,10 @@ export class Bag<T> {
   /**
    * adds the given element to the end of the bags contents
    * @param element the element to add
+   * @returns the index of the added element, or -1 when the element is `none()`
    */
   add(element: T | Optional<T>): number {
+    if (isOptional(element) && !isSome(element)) return -1;
     if (this._length >= this._data.length) {
       this.grow();
     }
@@ -309,7 +311,8 @@ export class Bag<T> {
    */
   addBag(bag: Bag<T>): void {
     for (let i = 0; bag.length > i; i++) {
-      this.add(bag.get(i));
+      const item = bag.get(i);
+      if (isSome(item)) this.add(item);
     }
   }
 
@@ -321,7 +324,7 @@ export class Bag<T> {
     for (let i = bag.length; i--; ) {
       const item = bag.get(i);
       // only set the item if it exists
-      item && this.set(i, item);
+      if (isSome(item)) this.set(i, item);
     }
   }
 
