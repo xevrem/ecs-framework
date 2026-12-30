@@ -52,7 +52,7 @@ export class SystemManager {
   private _staticSystems: AnySystem[];
   private _reactiveSystems: AnySystem[];
   private _systemTypes: Map<string, AnySystem> = new Map();
-  private _systems!: AnySystem[];
+  private _systems?: AnySystem[];
   private _nextId: number;
   private _functionalSystems: FuncQuerySysEntry[] = [];
   private _functionalAddSystems: FuncQuerySysEntry[] = [];
@@ -69,7 +69,7 @@ export class SystemManager {
 
   /**
    * an array of the currently managed systems
-   * memoized on startup
+   * cached until the next registration or cleanup
    */
   get systems(): AnySystem[] {
     if (this._systems) return this._systems;
@@ -117,6 +117,7 @@ export class SystemManager {
     } else {
       this._staticSystems.push(system);
     }
+    this._systems = undefined;
     this._systemTypes.set(system.constructor.name, system);
     return system;
   }
@@ -252,8 +253,9 @@ export class SystemManager {
    * @param updated the arrays of components by owner requiring updates
    */
   update(updated: Bag<Bag<SmartUpdate>>): void {
-    for (let i = this._systems.length; i--; ) {
-      const system = this._systems[i];
+    const systems = this.systems;
+    for (let i = systems.length; i--; ) {
+      const system = systems[i];
       for (let owner = updated.length; owner--; ) {
         const maybeData = updated.get(owner);
         if (!isSome(maybeData)) continue;
@@ -299,8 +301,9 @@ export class SystemManager {
    * @param entity the entity to update
    */
   updateEntity(entity: Entity): void {
-    for (let i = this._systems.length; i--; ) {
-      const system = this._systems[i];
+    const systems = this.systems;
+    for (let i = systems.length; i--; ) {
+      const system = systems[i];
       if (system.query.validate(entity)) {
         system.isReactive && system.addByUpdate(entity);
         !system.isReactive && system.update(entity);
@@ -331,7 +334,12 @@ export class SystemManager {
     this._staticSystems = [];
     this._reactiveSystems = [];
     this._systemTypes = new Map();
-    this._systems = [];
+    this._systems = undefined;
+    this._functionalSystems.length = 0;
+    this._functionalAddSystems.length = 0;
+    this._functionalCreateSystems.length = 0;
+    this._functionalDeleteSystems.length = 0;
+    this._functionalUpdateSystems.length = 0;
     this._nextId = 0;
   }
 

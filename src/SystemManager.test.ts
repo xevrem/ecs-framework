@@ -26,6 +26,39 @@ describe('SystemManager', () => {
     });
   });
 
+  it('should include late registrations in static then reactive order', () => {
+    ecsRig((rig) => {
+      const manager = rig.ecs.systemManager;
+      const reactive = manager.registerSystem(
+        rig.makeSystemType({ needed: [] }),
+        {
+          reactive: true,
+        },
+      );
+      expect(manager.systems).toEqual([reactive]);
+      const added = manager.registerSystem(
+        rig.makeSystemType({ needed: [] }),
+        {},
+      );
+      expect(manager.systems).toEqual([added, reactive]);
+    });
+  });
+
+  it('should update an entity before the first systems access', () => {
+    ecsRig((rig) => {
+      const Foo = rig.makeComponentType();
+      const system = rig.ecs.registerSystem(
+        rig.makeSystemType({ needed: [Foo] }),
+        {},
+      );
+      const update = rs.spyOn(system, 'update');
+      const entity = rig.ecs.createEntity();
+      rig.ecs.addComponent(entity, new Foo());
+      rig.ecs.systemManager.updateEntity(entity);
+      expect(update).toHaveBeenCalledWith(entity);
+    });
+  });
+
   it('should initializeSystems', () => {
     ecsRig((rig) => {
       const system = rig.ecs.systemManager.registerSystem(
@@ -205,8 +238,6 @@ describe('SystemManager', () => {
       while (entity.id < 2) entity = rig.ecs.createEntity();
       const comp = new Foo();
       rig.ecs.addComponent(entity, comp);
-      // fills the cached systems array that update reads
-      expect(rig.ecs.systemManager.systems.length).toEqual(1);
       const inner = new Bag<SmartUpdate>();
       inner.set(0, none() as never);
       inner.set(1, [comp, []]);
@@ -217,6 +248,26 @@ describe('SystemManager', () => {
       rig.ecs.systemManager.runQuerySystems(0);
       expect(received).toEqual([entity]);
     });
+  });
+
+  it('should stop all functional systems after cleanup', () => {
+    const ecs = new EcsInstance();
+    const run = rs.fn();
+    ecs.withSystem([[]], run);
+    ecs.withAddSystem([[]], run);
+    ecs.withCreateSystem([[]], run);
+    ecs.withDeleteSystem([[]], run);
+    ecs.withUpdateSystem([[]], run);
+
+    ecs.systemManager.runQuerySystems(0);
+    ecs.systemManager.deleteEntity(ecs.createEntity());
+    expect(run).toHaveBeenCalledTimes(5);
+
+    ecs.cleanUp();
+    run.mockClear();
+    ecs.systemManager.runQuerySystems(0);
+    ecs.systemManager.deleteEntity(ecs.createEntity());
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('should cleanUp', () => {
