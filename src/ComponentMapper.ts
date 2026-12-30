@@ -1,4 +1,4 @@
-import { isSome, none, type Optional, type Some } from 'onsreo';
+import type { Optional } from 'onsreo';
 import type { Component } from './Component';
 import type { EcsInstance } from './EcsInstance';
 import type { Entity } from './Entity';
@@ -8,12 +8,10 @@ import type { Entity } from './Entity';
  */
 export class ComponentMapper<T extends Component> {
   private _type: number;
-  private _component: new () => T;
   private _ecsInstance: EcsInstance;
 
   constructor(component: new () => T, ecsInstance: EcsInstance) {
     this._type = new component().type;
-    this._component = component;
     this._ecsInstance = ecsInstance;
   }
 
@@ -23,13 +21,10 @@ export class ComponentMapper<T extends Component> {
    * @returns `some(component)` if found, otherwise `none()`
    */
   get(entity: Entity): Optional<T> {
-    const found = this._ecsInstance.componentManager.getComponentOfTypeId(
+    return this._ecsInstance.componentManager.getComponentOfTypeId(
       entity,
       this._type,
-    );
-    return isSome(found) && found.value instanceof this._component
-      ? (found as Some<T>)
-      : none();
+    ) as Optional<T>;
   }
 
   /**
@@ -38,13 +33,10 @@ export class ComponentMapper<T extends Component> {
    * @returns `some(component)` if found, otherwise `none()`
    */
   getById(id: number): Optional<T> {
-    const found = this._ecsInstance.componentManager.getComponentByIdOfTypeId(
+    return this._ecsInstance.componentManager.getComponentByIdOfTypeId(
       id,
       this._type,
-    );
-    return isSome(found) && found.value instanceof this._component
-      ? (found as Some<T>)
-      : none();
+    ) as Optional<T>;
   }
 
   /**
@@ -59,10 +51,9 @@ export class ComponentMapper<T extends Component> {
     entity: Entity,
     ecsInstance: EcsInstance,
   ): Optional<InstanceType<T>> {
-    const found = ecsInstance.componentManager.getComponentOfTypeId<T>(
+    return ecsInstance.componentManager.getComponentOfTypeId<T>(
       entity,
       component.type,
     );
-    return isSome(found) && found.value instanceof component ? found : none();
   }
 }
