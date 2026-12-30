@@ -293,12 +293,14 @@ describe('ComponentManager', () => {
       class Bar extends Component {}
 
       const ecs1 = new EcsInstance();
-      ecs1.registerComponent(Foo1);
-      ecs1.registerComponent(Foo2);
-      expect(Foo1.type).toBe(0);
-      expect(Foo2.type).toBe(1);
-
-      ecs1.cleanUp();
+      try {
+        ecs1.registerComponent(Foo1);
+        ecs1.registerComponent(Foo2);
+        expect(Foo1.type).toBe(0);
+        expect(Foo2.type).toBe(1);
+      } finally {
+        ecs1.cleanUp();
+      }
       expect(Foo1.type).toBe(-1);
       expect(Foo2.type).toBe(-1);
 
@@ -319,12 +321,14 @@ describe('ComponentManager', () => {
       class Bar extends Component {}
 
       const ecs1 = new EcsInstance();
-      ecs1.registerComponent(Foo1);
-      ecs1.registerComponent(Foo2);
-      expect(Foo1.type).toBe(0);
-      expect(Foo2.type).toBe(1);
-
-      ecs1.destroy();
+      try {
+        ecs1.registerComponent(Foo1);
+        ecs1.registerComponent(Foo2);
+        expect(Foo1.type).toBe(0);
+        expect(Foo2.type).toBe(1);
+      } finally {
+        ecs1.destroy();
+      }
       expect(Foo1.type).toBe(-1);
       expect(Foo2.type).toBe(-1);
 
