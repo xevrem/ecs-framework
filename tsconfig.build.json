@@ -3,6 +3,8 @@
   "compilerOptions": {
     "module": "commonjs",
     "target": "es5",
+    "downlevelIteration": true,
+    "ignoreDeprecations": "6.0",
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
@@ -10,5 +12,5 @@
     "outDir": "dist"
   },
   "include": ["src"],
-  "exclude": ["dist", "**/*.test.ts"]
+  "exclude": ["dist", "**/*.test.ts", "src/EcsRig.ts"]
 }

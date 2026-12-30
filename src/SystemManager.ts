@@ -8,7 +8,6 @@ import type {
   AnySystem,
   EntitySystem,
   EntitySystemArgs,
-  EntitySytemComponents,
   SystemRegistrationArgs,
 } from './EntitySystem';
 import { FuncQuery, type QueryFunc } from './FuncQuery';
@@ -102,7 +101,7 @@ export class SystemManager {
       ecsInstance: this._ecsInstance,
       ...args,
     };
-    const system = new System(props as any);
+    const system = new System(props as EntitySystemArgs<Props>);
 
     system.buildQuery();
 
