@@ -12,7 +12,7 @@ export function proxify<T extends object>(
 
   const modified = (Object.getOwnPropertyNames(obj) as (keyof T)[]).reduce<T>(
     (modified: T, prop: keyof T) => {
-      if (prop in ignored) return modified;
+      if (ignored.includes(prop)) return modified;
       if (typeof modified[prop] === 'object') {
         modified[prop] = proxify(
           modified[prop] as T,

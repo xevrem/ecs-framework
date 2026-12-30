@@ -1,10 +1,29 @@
-import { describe, expect, it } from '@rstest/core';
+import { describe, expect, it, rs } from '@rstest/core';
 import { isOk, isSome } from 'onsreo';
 import type { Component } from './Component';
 import ecsRig from './EcsRig';
 import { proxify } from './Proxify';
 
 describe('Proxify', () => {
+  it('skips ignored properties but tracks changes in array items', () => {
+    ecsRig(({ ecs }) => {
+      const update = rs.spyOn(ecs, 'update').mockImplementation(() => {});
+      const source = { metadata: { name: '' }, items: [{ count: 0 }] };
+      const proxy = proxify(source, ecs, ['metadata']);
+
+      try {
+        proxy.metadata.name = 'example';
+        expect(update).not.toHaveBeenCalled();
+
+        proxy.items[0].count++;
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(update).toHaveBeenCalledWith(source);
+      } finally {
+        update.mockRestore();
+      }
+    });
+  });
+
   it('proxify should cause auto-updates on property set', () => {
     ecsRig((rig) => {
       const Foo = rig.makeComponentType();
