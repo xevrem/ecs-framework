@@ -1,7 +1,5 @@
 # ecs-framework
 
-===============
-
 an ECS framework for JavaScript/TypeScript
 
 ## create an instance:
@@ -312,3 +310,13 @@ ecs.updateTime(time);
 ecs.resolveEntities(); // creates, updates, destroys appropriate entities and notifies systems
 ecs.runSystems(); // runs all non-reactive systems and only the reactive systems that have updates
 ```
+
+## Contributing
+
+I'm not accepting new contributions at this time.
+
+The issue tracker for this project is primarily my personal task list. I use issues to keep track of what I need to work on and to test my internal workflows and revision strategies. The recent influx of PRs, while flattering, is not something I expected or have the free time to manage, so new PRs will be closed without review for now. Please don't open new issues either; I'll post updates here if that changes.
+
+To everyone who has already contributed: thank you. I've either merged your work or closed the associated PRs, and this is not a judgment on the quality of your contributions.
+
+
